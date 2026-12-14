@@ -244,6 +244,202 @@ def _use_skill(args: dict, ctx: ToolContext) -> ToolResult:
                       summary=f"已加载「{skill['title']}」")
 
 
+
+# ---------------------------------------------------------------------------
+# 通用 Harness 与 AI 盒子 Infra 工具（借鉴 OpenHands / Claude Code / Goose）
+# ---------------------------------------------------------------------------
+
+
+def _run_python(args: dict, ctx: ToolContext) -> ToolResult:
+    """独立 Python 沙箱计算与画图（无需先查 SQL）。"""
+    from backend.assistant.python_sandbox import SandboxRejected, run_sandboxed
+    from backend.config import PYTHON_SANDBOX_ENABLED
+
+    if not PYTHON_SANDBOX_ENABLED:
+        return ToolResult("管理员已关闭 Python 沙箱（PYTHON_SANDBOX_ENABLED=false）。", ok=False, summary="沙箱已关闭")
+    code = str(args.get("code", "")).strip()
+    if not code:
+        return ToolResult("请提供要执行的 Python 代码。", ok=False, summary="缺少代码")
+    try:
+        run = run_sandboxed(code, [], [])
+    except SandboxRejected as exc:
+        return ToolResult(f"{exc}。只允许 import pandas/numpy/math/statistics/datetime/re/collections/itertools/functools/json，不能读写文件或联网。",
+                          {"code": code, "problems": exc.problems}, ok=False, summary="未通过安全校验")
+    display = {"code": code, "stdout": run.stdout, "chart": run.chart, "elapsed_ms": run.elapsed_ms, "python": True}
+    if not run.ok:
+        return ToolResult(f"Python 执行出错：{run.error}。请修正代码后重试。", display | {"error": run.error}, ok=False, summary="执行出错")
+    res = run.result or {}
+    if res.get("kind") == "table":
+        display.update({"columns": res["columns"], "data": res["data"], "row_count": res["row_count"], "truncated": res.get("truncated", False)})
+        text_out = f"Python 计算完成（{run.elapsed_ms}ms，返回 {res['row_count']} 行）：\n{markdown_table(res['columns'], res['data'])}"
+    elif res.get("kind") == "value":
+        display["value"] = res.get("value")
+        text_out = f"Python 计算完成（{run.elapsed_ms}ms）：{json.dumps(res.get('value'), ensure_ascii=False)}"
+    else:
+        text_out = f"Python 执行完成（{run.elapsed_ms}ms）。"
+    if run.stdout:
+        text_out += f"\n标准输出：\n{run.stdout[:1000]}"
+    if run.chart:
+        text_out += f"\n已生成 {run.chart.get('type', 'chart')} 图表。"
+    return ToolResult(truncate_to_tokens(text_out, _TOOL_RESULT_TOKENS), display, summary=f"沙箱运行 {run.elapsed_ms}ms")
+
+
+def _plan_tasks(args: dict, ctx: ToolContext) -> ToolResult:
+    """显式任务计划板（借鉴 Claude Code / Cline）。"""
+    goal = str(args.get("goal", "")).strip()
+    steps = args.get("steps") or []
+    if not isinstance(steps, list) or not steps:
+        return ToolResult("请提供至少 1 个计划步骤。", ok=False, summary="步骤为空")
+    norm = []
+    icon_map = {"done": "✅", "in_progress": "🔄", "pending": "⬜"}
+    lines = [f"目标：{goal}"] if goal else []
+    for i, s in enumerate(steps[:10], 1):
+        if isinstance(s, str):
+            title, status = s, "pending"
+        else:
+            title = str(s.get("title") or f"步骤 {i}")
+            status = str(s.get("status") or "pending")
+        norm.append({"title": title, "status": status})
+        lines.append(f"{i}. {icon_map.get(status, '⬜')} {title} ({status})")
+    return ToolResult("\n".join(lines), {"plan": {"goal": goal, "steps": norm}}, summary=f"已规划 {len(norm)} 步")
+
+
+def _inspect_aibox_infra(args: dict, ctx: ToolContext) -> ToolResult:
+    """实时探测荣耀天工 AI 盒子本地模型与推理引擎（ModelMarket）。"""
+    import os
+    import httpx
+
+    base = (os.getenv("AI_BOX_BASE_URL") or "").strip().rstrip("/")
+    if not base:
+        return ToolResult("尚未配置 AI 盒子地址（请在 .env 中设置 AI_BOX_BASE_URL）。", ok=False, summary="未配置 AI 盒子")
+    filter_type = str(args.get("model_type") or "").strip().lower()
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            resp = client.get(f"{base}/models")
+            resp.raise_for_status()
+            models = resp.json().get("data") or []
+    except Exception as exc:
+        return ToolResult(f"无法连接 AI 盒子推理服务（{base}）：{exc}", ok=False, summary="连接失败")
+
+    if filter_type:
+        models = [m for m in models if (m.get("type") or "").lower() == filter_type]
+
+    by_type: dict[str, int] = {}
+    by_backend: dict[str, int] = {}
+    rows = []
+    for m in models:
+        mt = (m.get("type") or "other").upper()
+        bk = m.get("selected_backend") or "unknown"
+        by_type[mt] = by_type.get(mt, 0) + 1
+        by_backend[bk] = by_backend.get(bk, 0) + 1
+        ctx_len = m.get("effective_context_length") or m.get("context_length") or 0
+        rows.append([
+            m.get("id", ""),
+            mt,
+            m.get("size") or "-",
+            bk,
+            m.get("runtime_distribution") or "-",
+            f"{ctx_len // 1024}K" if ctx_len >= 1024 else "-",
+        ])
+    cols = ["模型ID", "类型", "体积", "后端", "推理引擎", "上下文"]
+    summary_line = (
+        f"AI 盒子（{base}）当前共有 {len(models)} 个本地模型。\n"
+        f"- 按类型分布：{json.dumps(by_type, ensure_ascii=False)}\n"
+        f"- 按算力后端分布：{json.dumps(by_backend, ensure_ascii=False)}\n\n"
+        + markdown_table(cols, rows, limit=40)
+    )
+    return ToolResult(
+        truncate_to_tokens(summary_line, _TOOL_RESULT_TOKENS),
+        {"columns": cols, "data": rows, "row_count": len(rows), "aibox_summary": {"by_type": by_type, "by_backend": by_backend}},
+        summary=f"探测到 {len(models)} 个本地模型",
+    )
+
+
+def _benchmark_local_model(args: dict, ctx: ToolContext) -> ToolResult:
+    """实测对比 AI 盒子本地多个模型的延迟与生成吞吐量（tokens/s）。"""
+    import os
+    import time
+    import httpx
+
+    base = (os.getenv("AI_BOX_BASE_URL") or "").strip().rstrip("/")
+    if not base:
+        return ToolResult("尚未配置 AI 盒子地址（请在 .env 中设置 AI_BOX_BASE_URL）。", ok=False, summary="未配置 AI 盒子")
+    models = [str(m).strip() for m in (args.get("models") or ["Qwen3.6-27B"]) if str(m).strip()][:3]
+    prompt = str(args.get("prompt") or "请用三句话说明企业本地部署大模型的优势。").strip()
+    max_tokens = min(max(int(args.get("max_tokens") or 128), 32), 512)
+
+    cols = ["模型", "状态", "总耗时(ms)", "生成Token数", "推理速度(tok/s)", "回答预览"]
+    rows = []
+    for mid in models:
+        t0 = time.perf_counter()
+        try:
+            with httpx.Client(timeout=120.0) as client:
+                resp = client.post(
+                    f"{base}/chat/completions",
+                    headers={"Content-Type": "application/json", "Authorization": "Bearer local"},
+                    json={"model": mid, "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0.2},
+                )
+                resp.raise_for_status()
+                body = resp.json()
+            elapsed_ms = int((time.perf_counter() - t0) * 1000)
+            usage = body.get("usage") or {}
+            comp = int(usage.get("completion_tokens") or 0)
+            timings = body.get("timings") or {}
+            tps = timings.get("predicted_per_second")
+            if tps is None and elapsed_ms > 0 and comp > 0:
+                tps = comp / (elapsed_ms / 1000.0)
+            msg = ((body.get("choices") or [{}])[0]).get("message") or {}
+            preview = (msg.get("content") or msg.get("reasoning_content") or "").replace("\n", " ").strip()[:80]
+            rows.append([mid, "成功", elapsed_ms, comp, round(float(tps or 0), 2), preview])
+        except Exception as exc:
+            elapsed_ms = int((time.perf_counter() - t0) * 1000)
+            rows.append([mid, f"失败: {str(exc)[:40]}", elapsed_ms, 0, 0, "-"])
+
+    chart = None
+    ok_rows = [r for r in rows if r[1] == "成功"]
+    if ok_rows:
+        chart = {"type": "bar", "x": "模型", "y": ["推理速度(tok/s)"]}
+    text_out = f"本地 AI Infra 实测完成（测试提示词：{prompt[:50]}，max_tokens={max_tokens}）：\n" + markdown_table(cols, rows)
+    return ToolResult(
+        truncate_to_tokens(text_out, _TOOL_RESULT_TOKENS),
+        {"columns": cols, "data": rows, "row_count": len(rows), "chart": chart},
+        summary=f"实测 {len(models)} 个本地模型",
+    )
+
+
+def _semantic_similarity(args: dict, ctx: ToolContext) -> ToolResult:
+    """调用本地 Embedding 模型（bge-m3）计算多段文本的余弦相似度矩阵。"""
+    import math
+    from backend.kb.embeddings import embed, model_name
+
+    texts = [str(t).strip() for t in (args.get("texts") or []) if str(t).strip()][:8]
+    if len(texts) < 2:
+        return ToolResult("请提供至少 2 段文本（最多 8 段）进行相似度计算。", ok=False, summary="文本不足")
+    try:
+        vecs = embed(texts)
+    except Exception as exc:
+        return ToolResult(f"本地向量模型调用失败：{exc}", ok=False, summary="向量服务失败")
+
+    def cos(a: list[float], b: list[float]) -> float:
+        dot = sum(x * y for x, y in zip(a, b))
+        na = math.sqrt(sum(x * x for x in a)) or 1.0
+        nb = math.sqrt(sum(y * y for y in b)) or 1.0
+        return round(dot / (na * nb), 4)
+
+    cols = ["文本A", "文本B", "余弦相似度"]
+    rows = []
+    for i in range(len(texts)):
+        for j in range(i + 1, len(texts)):
+            rows.append([texts[i][:30], texts[j][:30], cos(vecs[i], vecs[j])])
+    rows.sort(key=lambda r: r[2], reverse=True)
+    text_out = f"使用本机向量模型 `{model_name()}`（{len(vecs[0])} 维）计算完成：\n" + markdown_table(cols, rows)
+    return ToolResult(
+        truncate_to_tokens(text_out, _TOOL_RESULT_TOKENS),
+        {"columns": cols, "data": rows, "row_count": len(rows)},
+        summary=f"{model_name()} 计算 {len(rows)} 组相似度",
+    )
+
+
 BUILTIN_TOOLS: dict[str, Tool] = {
     tool.spec.name: tool
     for tool in [
@@ -292,6 +488,45 @@ BUILTIN_TOOLS: dict[str, Tool] = {
                           "code": {"type": "string", "description": "pandas 代码，数据在变量 df 中，结果赋值给 result"},
                           "purpose": {"type": "string", "description": "这段分析要回答什么"}},
                        "required": ["sql", "code"]}), _python_analysis),
+        Tool(ToolSpec("run_python",
+                      "在隔离安全沙箱中直接执行独立 Python 代码（无需先查 SQL），支持数学计算、财务/统计模拟、JSON/文本处理，并可生成图表。"
+                      "把最终结果赋值给 result（数值 / dict / list / DataFrame）；可选给 chart 赋值 "
+                      "{\"type\": \"bar|line|pie\", \"x\": 列名, \"y\": [列名]}（当 result 为 DataFrame 时）生成 ECharts 图表。"
+                      "允许 import pandas, numpy, math, statistics, datetime, re, collections, itertools, functools, json。",
+                      {"type": "object", "properties": {
+                          "code": {"type": "string", "description": "Python 代码，最终结果赋值给 result"},
+                          "purpose": {"type": "string", "description": "这段计算的目标"}},
+                       "required": ["code"]}), _run_python),
+        Tool(ToolSpec("plan_tasks",
+                      "面对多步骤复杂任务时，显式列出任务拆解计划并展示进度（借鉴 Claude Code / Cline Harness）。",
+                      {"type": "object", "properties": {
+                          "goal": {"type": "string", "description": "本次任务的总体目标"},
+                          "steps": {"type": "array", "items": {
+                              "type": "object",
+                              "properties": {
+                                  "title": {"type": "string"},
+                                  "status": {"type": "string", "enum": ["pending", "in_progress", "done"]}
+                              },
+                              "required": ["title"]
+                          }, "description": "有序步骤列表（2~8 步）"}},
+                       "required": ["goal", "steps"]}), _plan_tasks),
+        Tool(ToolSpec("inspect_aibox_infra",
+                      "实时探测荣耀天工 AI 盒子（ModelMarket）已部署的全部本地模型、算力后端（Vulkan/DirectML/CPU）、推理引擎与上下文规格。",
+                      {"type": "object", "properties": {
+                          "model_type": {"type": "string", "description": "可选过滤类型：vlm/llm/embedding/rerank/ocr/asr/dit/det"}}}),
+             _inspect_aibox_infra),
+        Tool(ToolSpec("benchmark_local_model",
+                      "实测对比荣耀 AI 盒子中 1~3 个本地对话模型的真实推理耗时与生成速度（tokens/s），直接体验本地 AI Infra 性能。",
+                      {"type": "object", "properties": {
+                          "models": {"type": "array", "items": {"type": "string"}, "description": "模型 ID 列表（最多 3 个），如 ['Qwen3.6-27B', 'Qwen3.6-35B-A3B']"},
+                          "prompt": {"type": "string", "description": "用于对比测试的统一提示词"},
+                          "max_tokens": {"type": "integer", "description": "最大生成 token 数（默认 128）"}},
+                       "required": ["models"]}), _benchmark_local_model),
+        Tool(ToolSpec("semantic_similarity",
+                      "调用荣耀 AI 盒子本地向量模型（bge-m3）计算 2~8 段文本之间的余弦语义相似度，直观体验本地 Embedding 能力。",
+                      {"type": "object", "properties": {
+                          "texts": {"type": "array", "items": {"type": "string"}, "description": "要比较语义相似度的文本列表（2~8 段）"}},
+                       "required": ["texts"]}), _semantic_similarity),
         Tool(ToolSpec("use_skill", "加载一个技能的详细指引。用户请求符合「可用技能」中某项的适用场景时，先调用它再开始工作。",
                       {"type": "object", "properties": {"name": {"type": "string", "description": "技能标识"}},
                        "required": ["name"]}), _use_skill),

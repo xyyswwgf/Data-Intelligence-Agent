@@ -2,7 +2,8 @@
 FROM node:20-alpine AS build
 WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
+ARG NPM_REGISTRY=https://registry.npmjs.org
+RUN npm config set registry "$NPM_REGISTRY" && npm ci && npm install --no-save tslib
 COPY frontend/ ./
 RUN npm run build
 

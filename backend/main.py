@@ -694,6 +694,80 @@ def list_tables(
     return TableListResponse(tables=table_list)
 
 
+@app.get("/api/tables/{table_name}/preview")
+def preview_table_data(
+    table_name: str,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0, le=50000),
+    q: str = Query("", max_length=100),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """只读预览任意业务数据表内容（支持关键词筛选与分页，走 nl2sql_reader 权限校验）。"""
+    from sqlalchemy import text as sa_text
+    from backend.database import execute_readonly_sql, get_connection, get_table_row_counts, quote_identifier
+
+    counts = get_table_row_counts()
+    if table_name not in counts:
+        raise HTTPException(status_code=404, detail=f"表 '{table_name}' 不存在或不可访问")
+
+    quoted = quote_identifier(table_name)
+    # Fetch table comment and column comments
+    table_comment = ""
+    col_comments: dict[str, str] = {}
+    col_names: list[str] = []
+    with get_connection() as conn:
+        tc = conn.execute(
+            sa_text("SELECT obj_description(to_regclass(:t), 'pg_class')"),
+            {"t": quoted},
+        ).scalar()
+        table_comment = str(tc or "")
+        rows = conn.execute(
+            sa_text("""
+                SELECT a.attname, col_description(a.attrelid, a.attnum)
+                FROM pg_attribute a
+                WHERE a.attrelid = to_regclass(:t) AND a.attnum > 0 AND NOT a.attisdropped
+                ORDER BY a.attnum
+            """),
+            {"t": quoted},
+        ).all()
+        for cname, cdesc in rows:
+            col_names.append(cname)
+            if cdesc:
+                col_comments[cname] = cdesc
+
+    # Choose sensible default sort order (newest date/id first if available)
+    order_col = next((c for c in ("contract_date", "sale_date", "created_at", "updated_at", "id") if c in col_names), None)
+    order_sql = f" ORDER BY {quote_identifier(order_col)} DESC NULLS LAST" if order_col else ""
+
+    kw = (q or "").strip()
+    if kw:
+        # Safe literal escaping (single-quote doubled) for read-only SELECT
+        safe_kw = kw.replace("'", "''")
+        conds = " OR ".join(f"COALESCE(CAST({quote_identifier(c)} AS TEXT), '') ILIKE '%{safe_kw}%'" for c in col_names)
+        where_sql = f" WHERE ({conds})" if conds else ""
+        cnt_res = execute_readonly_sql(f"SELECT COUNT(*) FROM {quoted}{where_sql}", max_rows=1)
+        total_rows = int(cnt_res["data"][0][0]) if cnt_res["data"] else 0
+    else:
+        where_sql = ""
+        total_rows = int(counts[table_name])
+
+    res = execute_readonly_sql(
+        f"SELECT * FROM {quoted}{where_sql}{order_sql} LIMIT {int(limit)} OFFSET {int(offset)}",
+        max_rows=int(limit),
+    )
+    return {
+        "table_name": table_name,
+        "comment": table_comment,
+        "column_comments": col_comments,
+        "columns": res["columns"],
+        "data": res["data"],
+        "total_rows": total_rows,
+        "limit": limit,
+        "offset": offset,
+        "q": kw,
+    }
+
+
 @app.delete("/api/tables/{table_name}", response_model=DeleteResponse)
 def delete_imported_table(table_name: str, user: CurrentUser = Depends(require_role("admin"))):
     """

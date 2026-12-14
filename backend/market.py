@@ -1,24 +1,26 @@
 """
 发现（市场）：模型、技能、工具的统一目录
 
-目前目录来自本系统已接入的资源（管理员在「设置」中上架 = 启用）；
-之后接入 AI 盒子时，在 _external_catalog() 中合并盒子提供的条目即可，前端不用改。
-
-用户可以在「发现」中为自己停用某个模型、技能或工具（默认全部可用）：
-  - 停用的模型不出现在对话的模型选择里（系统默认模型不能停用）
-  - 停用的技能、自定义工具不会提供给智能助手（内置工具是助手的基本能力，不能停用）
+目前目录来自本系统已上架的资源（管理员在「设置」中上架 = 启用）；
+已接入荣耀天工 AI 盒子（ModelMarket），自动发现盒子里的全部本地模型，
+并支持管理员在「发现」中一键将盒子里的对话/多模态模型上架到本系统模型接入。
 """
 
 from __future__ import annotations
 
+import os
+import time
 from typing import Any
 
+import httpx
 from sqlalchemy import text
 
 from backend.database import get_connection
 
 KINDS = ("model", "skill", "tool")
 _ROLE_RANK = {"viewer": 0, "editor": 1, "admin": 2}
+_CHAT_TYPES = {"llm", "vlm"}
+_EXTERNAL_CACHE: dict[str, Any] = {"ts": 0.0, "raw": None, "connected": False}
 
 
 def disabled_keys(user_id: int, kind: str) -> set[str]:
@@ -82,9 +84,76 @@ def _tools(off: set[str], role: str) -> list[dict[str, Any]]:
     return items
 
 
-def _external_catalog() -> dict[str, Any]:
-    """AI 盒子目录（预留）。接入后返回 {"connected": True, "items": [...]}，条目格式与本地条目一致。"""
-    return {"connected": False, "name": "AI 盒子", "items": []}
+def _fetch_aibox_models(force: bool = False) -> tuple[bool, str, list[dict[str, Any]]]:
+    base = (os.getenv("AI_BOX_BASE_URL") or "").strip().rstrip("/")
+    if not base:
+        return False, "", []
+    now = time.monotonic()
+    if not force and _EXTERNAL_CACHE["raw"] is not None and now - _EXTERNAL_CACHE["ts"] < 60:
+        return bool(_EXTERNAL_CACHE["connected"]), base, list(_EXTERNAL_CACHE["raw"])
+    try:
+        with httpx.Client(timeout=3.0) as client:
+            resp = client.get(f"{base}/models")
+            resp.raise_for_status()
+            raw = resp.json().get("data") or []
+        _EXTERNAL_CACHE.update({"ts": now, "raw": raw, "connected": True})
+        return True, base, list(raw)
+    except Exception:
+        _EXTERNAL_CACHE.update({"ts": now, "raw": [], "connected": False})
+        return False, base, []
+
+
+def _external_catalog(role: str = "viewer") -> dict[str, Any]:
+    """实时同步荣耀天工 AI 盒子（ModelMarket）本地模型目录。"""
+    from backend.llm_profiles import list_profiles
+
+    connected, base, raw = _fetch_aibox_models()
+    if not connected:
+        return {"connected": False, "name": "荣耀天工 AI 盒子", "items": []}
+
+    profiles = {p["model"]: p for p in list_profiles(enabled_only=False)}
+    items = []
+    for m in raw:
+        mid = m.get("id") or ""
+        if not mid:
+            continue
+        mtype = (m.get("type") or "model").lower()
+        backend = m.get("selected_backend") or "local"
+        size = m.get("size") or ""
+        is_chat = mtype in _CHAT_TYPES
+        prof = profiles.get(mid)
+        registered = bool(prof and prof.get("enabled"))
+
+        badges = ["AI盒子", mtype.upper(), backend]
+        if size and size != "0.0MB":
+            badges.append(size)
+        if is_chat:
+            badges.append("已上架对话" if registered else "可一键上架")
+        else:
+            badges.append("专用引擎")
+
+        items.append({
+            "kind": "model",
+            "key": f"aibox:{mid}",
+            "name": m.get("display_name") or mid,
+            "description": m.get("description") or f"荣耀天工本地模型 ({mid})",
+            "badges": badges,
+            "meta": {
+                "model": mid,
+                "context_window": m.get("effective_context_length") or m.get("context_length") or 0,
+                "size": size,
+                "type": mtype,
+                "base_url": base,
+                "price_input": 0.0,
+                "price_output": 0.0,
+                "specialized": not is_chat,
+                "registered": registered,
+            },
+            "locked": (not is_chat) or (role != "admin"),
+            "enabled": True if not is_chat else registered,
+            "source": "aibox",
+        })
+    return {"connected": True, "name": "荣耀天工 AI 盒子 (ModelMarket)", "items": items}
 
 
 def catalog(user_id: int, role: str) -> dict[str, Any]:
@@ -92,13 +161,59 @@ def catalog(user_id: int, role: str) -> dict[str, Any]:
         "models": _models(disabled_keys(user_id, "model")),
         "skills": _skills(disabled_keys(user_id, "skill")),
         "tools": _tools(disabled_keys(user_id, "tool"), role),
-        "external": _external_catalog(),
+        "external": _external_catalog(role),
     }
 
 
 def set_enabled(user_id: int, role: str, kind: str, key: str, enabled: bool) -> dict[str, Any]:
     if kind not in KINDS:
         raise ValueError("类型只能是 model / skill / tool")
+
+    # 管理员一键上架 / 停用荣耀 AI 盒子对话模型
+    if kind == "model" and key.startswith("aibox:"):
+        if role != "admin":
+            raise LookupError("只有管理员可以上架或停用 AI 盒子模型")
+        from backend.llm_profiles import create_profile, list_profiles, update_profile
+
+        mid = key.split("aibox:", 1)[1]
+        connected, base, raw = _fetch_aibox_models()
+        if not connected:
+            raise ValueError("AI 盒子当前未连接")
+        meta = next((m for m in raw if m.get("id") == mid), None)
+        if not meta:
+            raise LookupError("AI 盒子中未找到该模型")
+        mtype = (meta.get("type") or "").lower()
+        if mtype not in _CHAT_TYPES:
+            raise ValueError("该条目为盒子专用引擎（如向量/OCR/语音），由系统工具自动调用，无需手动开关")
+
+        existing = next((p for p in list_profiles(enabled_only=False) if p["model"] == mid), None)
+        if existing:
+            update_profile(existing["id"], {"enabled": enabled})
+        elif enabled:
+            ctx = meta.get("effective_context_length") or meta.get("context_length") or 32768
+            ctx = max(4096, min(int(ctx), 131072))
+            create_profile({
+                "name": f"{meta.get('display_name') or mid}（AI盒子）",
+                "kind": "local",
+                "provider": "openai_compatible",
+                "base_url": base,
+                "api_key": "local",
+                "model": mid,
+                "context_window": ctx,
+                "max_output_tokens": 4096 if ctx >= 16384 else 1024,
+                "thinking_budget": 0,
+                "reasoning_effort": "",
+                "no_reasoning_effort": "",
+                "timeout_seconds": 120,
+                "enabled": True,
+                "description": meta.get("description") or f"荣耀天工 AI 盒子本地模型 ({mid})",
+                "price_input": 0,
+                "price_output": 0,
+            })
+        ext_items = _external_catalog(role)["items"]
+        updated = next((i for i in ext_items if i["key"] == key), {"kind": "model", "key": key, "enabled": enabled})
+        return updated
+
     items = {"model": lambda: _models(set()), "skill": lambda: _skills(set()), "tool": lambda: _tools(set(), role)}[kind]()
     item = next((i for i in items if i["key"] == key), None)
     if item is None:

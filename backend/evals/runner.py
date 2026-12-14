@@ -119,8 +119,16 @@ def _cells(result: dict | None) -> list[float]:
 
 
 def check(spec: dict, answer: str, citations: list[dict], result: dict | None,
-          params: dict | None = None) -> dict[str, Any]:
+          params: dict | None = None, tools_used: list[str] | None = None) -> dict[str, Any]:
     kind = spec["type"]
+    if kind == "tool_called":
+        used = tools_used or []
+        ok = any(t in used for t in spec["any"])
+        return {"type": kind, "passed": ok, "expected": "调用 " + " / ".join(spec["any"]), "actual": used}
+    if kind == "exact_number":
+        target = float(spec["value"])
+        ok = any(close(n, target) for n in extract_numbers(answer))
+        return {"type": kind, "passed": ok, "expected": round(target, 4)}
     if kind == "contains":
         ok = any(word in answer for word in spec["any"])
         return {"type": kind, "passed": ok, "expected": " / ".join(spec["any"])}
@@ -162,9 +170,11 @@ def _ask(case: dict, user: dict, profile_id: int | None) -> dict[str, Any]:
 
         sid = sessions.create_session(user["id"], title=f"{sessions.EVAL_TITLE_PREFIX}{case['id']}")["id"]
         try:
-            done, error = None, None
+            done, error, tools_used = None, None, []
             for event in run_turn(user, sid, case["question"], None, profile_id, None, remember=False):
-                if event["type"] == "done":
+                if event["type"] == "tool_call" and event.get("name"):
+                    tools_used.append(event["name"])
+                elif event["type"] == "done":
                     done = event
                 elif event["type"] == "error":
                     error = event.get("message")
@@ -174,7 +184,7 @@ def _ask(case: dict, user: dict, profile_id: int | None) -> dict[str, Any]:
             raise RuntimeError(error or "没有得到回答")
         usage = done.get("usage") or {}
         return {"answer": done["content"], "citations": done.get("citations") or [], "result": None,
-                "tokens": (usage.get("input_tokens") or 0) + (usage.get("output_tokens") or 0)}
+                "tokens": (usage.get("input_tokens") or 0) + (usage.get("output_tokens") or 0), "tools_used": tools_used}
 
     from backend.llm_gateway import get_provider
 
@@ -200,7 +210,7 @@ def run_case(case: dict, user: dict, profile_id: int | None) -> dict[str, Any]:
         params = _params(case)
         question = case["question"].format(**params) if params else case["question"]
         got = _ask({**case, "question": question}, user, profile_id)
-        checks = [check(spec, got["answer"], got["citations"], got["result"], params) for spec in case["checks"]]
+        checks = [check(spec, got["answer"], got["citations"], got["result"], params, got.get("tools_used")) for spec in case["checks"]]
         decided = [c["passed"] for c in checks if c["passed"] is not None]
         passed = all(decided) if decided else None
         error = None

@@ -152,7 +152,45 @@ GENERIC = IndustryPack(
     },
 )
 
-PACKS: dict[str, IndustryPack] = {p.code: p for p in (RETAIL_STORE, GENERIC)}
+
+GENERAL_HARNESS = IndustryPack(
+    code="general_harness",
+    name="通用智能体 · AI 盒子 Harness 体验",
+    description="不限行业与任务：直接体验本地大模型、独立 Python 沙箱计算与画图、显式任务规划、AI 盒子 30 模型算力盘点、多模型本地推理测速对比与语义向量能力。",
+    sql_rules="当前不限行业；若用户导入了数据表则按实际表结构与注释查询，否则优先使用独立 Python 沙箱与 AI 盒子工具。",
+    assistant_hint=(
+        "当前为【通用智能体 & AI 盒子 Harness 体验模式】，不限行业与任务！\n"
+        "- 复杂多步任务可先调用 plan_tasks 拆解计划，让用户清楚看到执行轨迹；\n"
+        "- 数学计算、统计模拟、财务试算、数据处理、生成 ECharts 图表，直接用 run_python（无需先查 SQL）；\n"
+        "- 询问本机模型/算力/推理架构时调用 inspect_aibox_infra；\n"
+        "- 对比多个本地模型速度/吞吐量时调用 benchmark_local_model；\n"
+        "- 体验本地语义向量与文本相似度时调用 semantic_similarity；\n"
+        "- 涉及用户上传的知识库或数据表时，再按需调用 search_knowledge / list_tables / run_sql。"
+    ),
+    analysis_words=("测速", "对比", "模型", "计算", "画图", "规划", "相似度"),
+    suggestions={
+        "assistant": [
+            {"icon": "database", "title": "帮我盘点这台 AI 盒子部署了哪些本地模型和推理引擎？", "desc": "调用 inspect_aibox_infra 实时探测本地 Infra"},
+            {"icon": "activity", "title": "实测对比 Qwen3.6-27B 和 Qwen3.6-35B-A3B 的本地推理速度并画柱状图", "desc": "benchmark_local_model + Python 沙箱画图"},
+            {"icon": "chart", "title": "用 Python 计算 100 万按年化 4.5% 复利 10 年的逐年本息，并画折线图", "desc": "独立 Python 沙箱计算 + ECharts 图表"},
+            {"icon": "sparkles", "title": "用本地向量模型计算「合同违约金」「服务费逾期」「今天天气不错」的语义相似度", "desc": "调用本机 bge-m3 向量引擎"},
+        ],
+        "kb": [
+            {"icon": "book", "title": "帮我总结知识库里现有的文档重点", "desc": "检索已上传的任意文档"},
+            {"icon": "sparkles", "title": "搜索知识库中关于流程或规范的说明", "desc": "向量 + 关键词混合检索"},
+        ],
+        "query": [
+            {"icon": "table", "title": "当前数据库里有哪些可查询的表？", "desc": "查看现有数据表"},
+            {"icon": "chart", "title": "统计每张表的记录数", "desc": "快速数据概览"},
+        ],
+    },
+    placeholders={
+        "kb": "向知识库提问（支持上传任意 PDF / Word / Markdown 文档）…",
+        "query": "输入自然语言，自动转换为只读 SQL 查询…",
+    },
+)
+
+PACKS: dict[str, IndustryPack] = {p.code: p for p in (GENERAL_HARNESS, RETAIL_STORE, GENERIC)}
 # 属于某个行业包的内置工具：只有该行业包启用时才提供给智能助手、出现在「发现」中
 PACK_TOOLS = {p.analysis_tool for p in PACKS.values() if p.analysis_tool}
 

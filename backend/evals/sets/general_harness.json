@@ -1,0 +1,104 @@
+{
+  "code": "general_harness",
+  "name": "通用智能体 · Harness 轨迹与本地 Infra 评测",
+  "pack": "general_harness",
+  "description": "不依赖任何业务数据库：检验本地大模型的工具调用准确性（轨迹判分）、独立 Python 沙箱精确计算、AI 盒子算力感知、本地向量语义计算与多步规划能力。",
+  "cases": [
+    {
+      "id": "python_compound_interest",
+      "mode": "assistant",
+      "question": "请使用 Python 沙箱精确计算：本金 1000000 元，按年利率 4.5% 每年复利一次，10 年后的本息总额是多少元（保留两位小数）？",
+      "checks": [
+        {
+          "type": "tool_called",
+          "any": [
+            "run_python"
+          ]
+        },
+        {
+          "type": "exact_number",
+          "value": 1552969.42
+        }
+      ]
+    },
+    {
+      "id": "aibox_infra_discovery",
+      "mode": "assistant",
+      "question": "帮我探测一下当前这台荣耀天工 AI 盒子本地一共部署了多少个模型，里面有哪些向量（embedding）模型？",
+      "checks": [
+        {
+          "type": "tool_called",
+          "any": [
+            "inspect_aibox_infra"
+          ]
+        },
+        {
+          "type": "contains",
+          "any": [
+            "30",
+            "bge-m3",
+            "Qwen3-Embedding-4B"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "local_embedding_similarity",
+      "mode": "assistant",
+      "question": "请调用本地语义相似度工具，比较「合同逾期违约金条款」「客户拖欠服务费处理」「明天北京有小雨」这三句话，哪两句最相似？",
+      "checks": [
+        {
+          "type": "tool_called",
+          "any": [
+            "semantic_similarity"
+          ]
+        },
+        {
+          "type": "contains",
+          "any": [
+            "合同",
+            "服务费"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "explicit_task_planning",
+      "mode": "assistant",
+      "question": "请先用任务规划板工具制定一个 4 步计划：把公司合同系统、服务费系统和 SN 号码池迁移到本地 AI 盒子并接入数据中台。",
+      "checks": [
+        {
+          "type": "tool_called",
+          "any": [
+            "plan_tasks"
+          ]
+        },
+        {
+          "type": "contains",
+          "any": [
+            "合同",
+            "服务费",
+            "SN"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "python_stats_verification",
+      "mode": "assistant",
+      "question": "用 Python 计算数组 [120, 135, 128, 160, 142, 195, 180] 的平均值和样本标准差（保留两位小数）。",
+      "checks": [
+        {
+          "type": "tool_called",
+          "any": [
+            "run_python"
+          ]
+        },
+        {
+          "type": "exact_number",
+          "value": 151.43
+        }
+      ]
+    }
+  ]
+}

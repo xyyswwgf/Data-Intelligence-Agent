@@ -10,6 +10,16 @@ const ADMIN_TARGET = { model: "models", skill: "skills", tool: "tools" };
 
 function ItemCard({ item, onToggle, busy }) {
   const meta = item.meta || {};
+  const isAibox = item.source === "aibox";
+  const isSpecialized = Boolean(meta.specialized);
+  const switchTitle = isSpecialized
+    ? "AI 盒子专用引擎（供知识库、OCR、语音或工具调用）"
+    : item.locked
+      ? (isAibox ? "需管理员操作上架" : "系统默认，始终可用")
+      : isAibox
+        ? (item.enabled ? "从本系统对话列表停用" : "一键上架到本系统对话模型")
+        : (item.enabled ? "停用" : "启用");
+
   return (
     <article className={`market-card ${item.enabled ? "" : "off"}`}>
       <header>
@@ -20,7 +30,7 @@ function ItemCard({ item, onToggle, busy }) {
           <strong>{item.name}</strong>
           <small>{KIND_LABEL[item.kind]}{item.kind === "model" && meta.model ? ` · ${meta.model}` : ""}</small>
         </div>
-        <label className={`switch small ${item.locked ? "locked" : ""}`} title={item.locked ? "系统默认，始终可用" : item.enabled ? "停用" : "启用"}>
+        <label className={`switch small ${item.locked ? "locked" : ""}`} title={switchTitle}>
           <input type="checkbox" checked={item.enabled} disabled={item.locked || busy} onChange={(e) => onToggle(item, e.target.checked)} />
           <span className="switch-track" />
         </label>
@@ -28,14 +38,15 @@ function ItemCard({ item, onToggle, busy }) {
       <p>{item.description || "暂无介绍"}</p>
       <footer>
         {item.badges.map((b) => <span key={b} className="tag">{b}</span>)}
-        {item.kind === "model" && (
+        {item.kind === "model" && !isSpecialized && (
           <span className="market-price">
             {meta.context_window ? `${Math.round(meta.context_window / 1000)}K 上下文 · ` : ""}
             输入 {formatCredits(meta.price_input)} / 输出 {formatCredits(meta.price_output)} 点每 1K token
           </span>
         )}
+        {isSpecialized && <span className="market-price">盒子本地专用引擎 · 供知识库 / 工具调用</span>}
         {item.kind === "skill" && meta.tools?.length > 0 && <span className="market-price">会用到 {meta.tools.length} 个工具</span>}
-        {item.locked && <span className="market-price"><Icon name="lock" size={12} /> {item.kind === "model" ? "系统默认模型" : "内置能力"}</span>}
+        {item.locked && !isAibox && <span className="market-price"><Icon name="lock" size={12} /> {item.kind === "model" ? "系统默认模型" : "内置能力"}</span>}
       </footer>
     </article>
   );
@@ -43,24 +54,34 @@ function ItemCard({ item, onToggle, busy }) {
 
 /**
  * 发现：浏览、启用 / 停用模型、技能、工具。
- * 目录目前来自本系统已上架的资源；接入 AI 盒子后，盒子提供的条目会出现在同一目录中。
+ * 目录合并本系统已上架资源与已接入的荣耀天工 AI 盒子本地模型，并支持按来源筛选与管理员一键上架。
  */
 export default function DiscoverView({ section, navSlot, onNavigate, user, onChanged }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState("");
   const [onlyEnabled, setOnlyEnabled] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState("all"); // all | local | aibox
   const [busyKey, setBusyKey] = useState(null);
 
+  const reload = () => getMarket().then(setData).catch((err) => setError(extractErrorMessage(err)));
+
   useEffect(() => {
-    getMarket().then(setData).catch((err) => setError(extractErrorMessage(err)));
+    reload();
   }, []);
 
   const current = DISCOVER_SECTIONS.find((s) => s.id === section) || DISCOVER_SECTIONS[0];
-  const all = useMemo(() => (data ? [...data.models, ...data.skills, ...data.tools, ...(data.external.items || [])] : []), [data]);
-  const counts = useMemo(() => Object.fromEntries(DISCOVER_SECTIONS.map((s) => [s.id, all.filter((i) => !s.kind || i.kind === s.kind).length])), [all]);
+  const extConnected = Boolean(data?.external?.connected);
+  const extItems = useMemo(() => data?.external?.items || [], [data]);
+  const all = useMemo(() => (data ? [...data.models, ...data.skills, ...data.tools, ...extItems] : []), [data, extItems]);
+  const counts = useMemo(() => Object.fromEntries(DISCOVER_SECTIONS.map((s) => [
+    s.id,
+    all.filter((i) => (!s.kind || i.kind === s.kind) && (sourceFilter === "all" || i.source === sourceFilter)).length,
+  ])), [all, sourceFilter]);
+
   const q = query.trim().toLowerCase();
   const items = all.filter((i) => (!current.kind || i.kind === current.kind)
+    && (sourceFilter === "all" || i.source === sourceFilter)
     && (!onlyEnabled || i.enabled)
     && (!q || `${i.name}${i.description}${(i.badges || []).join("")}`.toLowerCase().includes(q)));
 
@@ -69,8 +90,12 @@ export default function DiscoverView({ section, navSlot, onNavigate, user, onCha
     setError(null);
     try {
       const saved = await setMarketItem(item.kind, item.key, enabled);
-      const listKey = `${item.kind}s`;
-      setData((prev) => ({ ...prev, [listKey]: prev[listKey].map((i) => (i.key === item.key ? { ...i, enabled: saved.enabled } : i)) }));
+      if (item.source === "aibox") {
+        await reload();
+      } else {
+        const listKey = `${item.kind}s`;
+        setData((prev) => ({ ...prev, [listKey]: prev[listKey].map((i) => (i.key === item.key ? { ...i, enabled: saved.enabled } : i)) }));
+      }
       onChanged?.();
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -78,6 +103,8 @@ export default function DiscoverView({ section, navSlot, onNavigate, user, onCha
       setBusyKey(null);
     }
   };
+
+  const toggleSource = (src) => setSourceFilter((prev) => (prev === src ? "all" : src));
 
   const nav = (
     <nav className="module-nav-list">
@@ -92,10 +119,27 @@ export default function DiscoverView({ section, navSlot, onNavigate, user, onCha
       </div>
       <div className="side-section">
         <div className="side-label">来源</div>
-        <div className="side-item static"><Icon name="database" size={16} /><span className="side-text">本系统</span><span className="status-dot on" /></div>
-        <div className="side-item static muted" title="接入后，盒子里的本地大模型、技能和工具会出现在这里">
-          <Icon name="link" size={16} /><span className="side-text">AI 盒子</span><span className="side-badge">未接入</span>
-        </div>
+        <button type="button" className={`side-item ${sourceFilter === "local" ? "active" : ""}`} onClick={() => toggleSource("local")} title="点击仅查看本系统资源，再次点击查看全部">
+          <Icon name="database" size={16} /><span className="side-text">本系统</span><span className="status-dot on" />
+        </button>
+        <button
+          type="button"
+          className={`side-item ${sourceFilter === "aibox" ? "active" : ""} ${extConnected ? "" : "muted"}`}
+          onClick={() => extConnected && toggleSource("aibox")}
+          disabled={!extConnected}
+          title={extConnected ? `${data?.external?.name || "AI 盒子"} 已连接，点击筛选盒子里的 ${extItems.length} 个本地模型` : "接入后，盒子里的本地大模型、技能和工具会出现在这里"}
+        >
+          <Icon name="link" size={16} />
+          <span className="side-text">AI 盒子</span>
+          {extConnected ? (
+            <>
+              <span className="side-badge">{extItems.length}</span>
+              <span className="status-dot on" />
+            </>
+          ) : (
+            <span className="side-badge">未接入</span>
+          )}
+        </button>
       </div>
       {user.role === "admin" && (
         <div className="side-section">
@@ -116,7 +160,13 @@ export default function DiscoverView({ section, navSlot, onNavigate, user, onCha
       <header className="admin-head">
         <div>
           <h1><Icon name="compass" size={22} /> {current.id === "all" ? "发现" : current.label}</h1>
-          <p className="muted">浏览可用的模型、技能和工具，按需启用或停用（只影响你自己）。</p>
+          <p className="muted">
+            {sourceFilter === "aibox"
+              ? `当前仅显示「${data?.external?.name || "AI 盒子"}」同步的 ${extItems.length} 个本地模型（管理员可直接开关上架对话模型）。`
+              : sourceFilter === "local"
+                ? "当前仅显示本系统已上架的模型、技能和工具。"
+                : (extConnected ? "浏览可用的模型、技能和工具，按需启用或停用（AI 盒子已接入，数据不出企业内网）。" : "浏览可用的模型、技能和工具，按需启用或停用（只影响你自己）。")}
+          </p>
         </div>
       </header>
 
@@ -125,6 +175,9 @@ export default function DiscoverView({ section, navSlot, onNavigate, user, onCha
           <Icon name="search" size={15} />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`搜索${current.id === "all" ? "模型、技能、工具" : current.label}…`} />
         </div>
+        {sourceFilter !== "all" && (
+          <button type="button" className="btn ghost small" onClick={() => setSourceFilter("all")}>显示全部来源</button>
+        )}
         <label className="check-inline">
           <input type="checkbox" checked={onlyEnabled} onChange={(e) => setOnlyEnabled(e.target.checked)} /> 只看已启用
         </label>
@@ -140,7 +193,7 @@ export default function DiscoverView({ section, navSlot, onNavigate, user, onCha
             ))}
           </div>
           {items.length === 0 && <p className="side-empty">没有符合条件的条目</p>}
-          {!data.external.connected && (
+          {!extConnected && (
             <div className="market-banner">
               <Icon name="link" size={20} />
               <div>

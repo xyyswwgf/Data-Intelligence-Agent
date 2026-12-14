@@ -647,3 +647,11 @@ export async function listEvalRuns() {
 export async function getEvalRun(id) {
   return (await apiClient.get(`/api/admin/evals/runs/${id}`)).data;
 }
+
+
+export async function previewTable(tableName, { limit = 50, offset = 0, q = "" } = {}) {
+  const { data } = await apiClient.get(`/api/tables/${encodeURIComponent(tableName)}/preview`, {
+    params: { limit, offset, q },
+  });
+  return data;
+}

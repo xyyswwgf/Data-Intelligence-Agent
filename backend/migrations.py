@@ -655,6 +655,29 @@ def _m013_eval_runs(conn: Connection) -> None:
     """))
 
 
+
+def _m014_general_harness_tools(conn: Connection) -> None:
+    """注册 5 个通用 Harness 与 AI 盒子 Infra 工具，并默认启用通用体验行业包。"""
+    new_tools = [
+        ("run_python", "独立 Python 沙箱", "无需 SQL，在安全隔离沙箱中运行 Python 计算、数据分析与 ECharts 绘图", "viewer"),
+        ("plan_tasks", "任务规划板", "复杂多步任务时显式拆解步骤并实时追踪执行进度（Claude Code / Cline 模式）", "viewer"),
+        ("inspect_aibox_infra", "AI 盒子算力探测", "实时查看荣耀天工本地部署的 30 个模型、算力后端与推理引擎规格", "viewer"),
+        ("benchmark_local_model", "本地模型推理测速", "横向实测 AI 盒子中多个本地模型的响应耗时与 tokens/s 吞吐量", "viewer"),
+        ("semantic_similarity", "本地语义相似度", "调用本机 bge-m3 向量模型计算多段文本的余弦语义相似度", "viewer"),
+    ]
+    for name, display, desc, role in new_tools:
+        conn.execute(text("""
+            INSERT INTO agent_tools (name, display_name, description, kind, min_role)
+            VALUES (:n, :d, :desc, 'builtin', :r)
+            ON CONFLICT (name) DO UPDATE SET display_name = EXCLUDED.display_name, description = EXCLUDED.description
+        """), {"n": name, "d": display, "desc": desc, "r": role})
+
+    conn.execute(text("""
+        INSERT INTO system_settings (key, value) VALUES ('industry_pack', to_jsonb(CAST('general_harness' AS text)))
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+    """))
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[Connection], None]]] = [
     (1, "core schema: users, audit, wiki, kb, agent_runs", _m001_core_schema),
     (2, "read-only SQL role for LLM/agent queries", _m002_reader_role),
@@ -669,6 +692,7 @@ MIGRATIONS: list[tuple[int, str, Callable[[Connection], None]]] = [
     (11, "usage metering, plans, wallet, billing and market prefs", _m011_billing_and_market),
     (12, "organizations, knowledge spaces and system settings", _m012_orgs_spaces_settings),
     (13, "accuracy evaluation runs", _m013_eval_runs),
+    (14, "general harness tools and default pack", _m014_general_harness_tools),
 ]
 
 
