@@ -33,10 +33,10 @@ from backend.packs import active_pack
 
 logger = logging.getLogger("nl2sql.assistant")
 
-_SYSTEM = """你是 DataMind，运行在荣耀天工本地 AI 盒子上的通用智能体与数据智能助手，服务于 {user_name}（角色：{role}）。今天是 {today}。
+_SYSTEM = """你是 DataMind，{identity}，服务于 {user_name}（角色：{role}）。今天是 {today}。
 
 ## 你的能力
-你可以根据用户任务自主规划并调用工具：拆解任务计划（plan_tasks）、在独立安全沙箱中运行 Python 计算与生成图表（run_python）、实时探测与测速本地 AI 盒子模型与推理架构（inspect_aibox_infra / benchmark_local_model）、计算本地语义向量相似度（semantic_similarity）、检索知识库、查询与分析数据表、记住用户的长期偏好。
+你可以根据用户任务自主规划并调用工具：拆解任务计划（plan_tasks）、在独立安全沙箱中运行 Python 计算与生成图表（run_python）、计算本地语义向量相似度（semantic_similarity）、检索知识库、查询与分析数据表、记住用户的长期偏好。
 
 ## 推理方式
 1. 先想清楚：回答这个问题需要哪些事实？哪些来自知识库（口径、规则），哪些来自数据（数字）？
@@ -58,11 +58,12 @@ def _event(event_type: str, **data: Any) -> dict[str, Any]:
     return {"type": event_type, "ts": round(time.time(), 3), **data}
 
 
-def _system_prompt(user: dict, target_table: str | None) -> str:
+def _system_prompt(user: dict, target_table: str | None, tools: set[str]) -> str:
+    """tools：本轮提供给模型的工具，行业包只会提示其中的工具。"""
     target = f"\n\n当前用户正在分析导入表 {target_table}，涉及「这个表」时指的就是它。" if target_table else ""
     pack = active_pack()
-    return _SYSTEM.format(user_name=user["display_name"], role=user["role"], today=date.today().isoformat(),
-                          max_steps=AGENT_MAX_STEPS, target=target, pack_hint=pack.assistant_hint)
+    return _SYSTEM.format(identity=pack.identity, user_name=user["display_name"], role=user["role"],
+                          today=date.today().isoformat(), max_steps=AGENT_MAX_STEPS, target=target, pack_hint=pack.hint_for(tools))
 
 
 def run_turn(
@@ -156,7 +157,7 @@ def _react(provider, user, session, question, target_table, use_memory, trace, s
     available_skills = [s for s in skill_store.list_skills(enabled_only=True) if s["name"] not in off_skills]
     registry = load_registry(user["role"], use_memory, bool(available_skills), disabled_keys(user["id"], "tool"))
     specs = registry.specs
-    system = _system_prompt(user, target_table) + skill_store.catalog_prompt(available_skills)
+    system = _system_prompt(user, target_table, {s.name for s in specs}) + skill_store.catalog_prompt(available_skills)
     if skill:
         chosen = skill_store.get_skill(skill)
         if chosen:

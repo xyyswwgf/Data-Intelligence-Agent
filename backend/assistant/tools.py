@@ -12,6 +12,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from backend import aibox
 from backend.assistant import memory as memory_store
 from backend.assistant.tokens import truncate_to_tokens
 from backend.database import execute_readonly_sql, get_ddl, get_table_row_counts
@@ -306,18 +307,12 @@ def _plan_tasks(args: dict, ctx: ToolContext) -> ToolResult:
 
 def _inspect_aibox_infra(args: dict, ctx: ToolContext) -> ToolResult:
     """实时探测荣耀天工 AI 盒子本地模型与推理引擎（ModelMarket）。"""
-    import os
-    import httpx
-
-    base = (os.getenv("AI_BOX_BASE_URL") or "").strip().rstrip("/")
+    base = aibox.base_url()
     if not base:
         return ToolResult("尚未配置 AI 盒子地址（请在 .env 中设置 AI_BOX_BASE_URL）。", ok=False, summary="未配置 AI 盒子")
     filter_type = str(args.get("model_type") or "").strip().lower()
     try:
-        with httpx.Client(timeout=5.0) as client:
-            resp = client.get(f"{base}/models")
-            resp.raise_for_status()
-            models = resp.json().get("data") or []
+        models = aibox.list_models()
     except Exception as exc:
         return ToolResult(f"无法连接 AI 盒子推理服务（{base}）：{exc}", ok=False, summary="连接失败")
 
@@ -357,12 +352,9 @@ def _inspect_aibox_infra(args: dict, ctx: ToolContext) -> ToolResult:
 
 def _benchmark_local_model(args: dict, ctx: ToolContext) -> ToolResult:
     """实测对比 AI 盒子本地多个模型的延迟与生成吞吐量（tokens/s）。"""
-    import os
     import time
-    import httpx
 
-    base = (os.getenv("AI_BOX_BASE_URL") or "").strip().rstrip("/")
-    if not base:
+    if not aibox.configured():
         return ToolResult("尚未配置 AI 盒子地址（请在 .env 中设置 AI_BOX_BASE_URL）。", ok=False, summary="未配置 AI 盒子")
     models = [str(m).strip() for m in (args.get("models") or ["Qwen3.6-27B"]) if str(m).strip()][:3]
     prompt = str(args.get("prompt") or "请用三句话说明企业本地部署大模型的优势。").strip()
@@ -373,23 +365,12 @@ def _benchmark_local_model(args: dict, ctx: ToolContext) -> ToolResult:
     for mid in models:
         t0 = time.perf_counter()
         try:
-            with httpx.Client(timeout=120.0) as client:
-                resp = client.post(
-                    f"{base}/chat/completions",
-                    headers={"Content-Type": "application/json", "Authorization": "Bearer local"},
-                    json={"model": mid, "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0.2},
-                )
-                resp.raise_for_status()
-                body = resp.json()
+            reply = aibox.chat(mid, prompt, max_tokens)
             elapsed_ms = int((time.perf_counter() - t0) * 1000)
-            usage = body.get("usage") or {}
-            comp = int(usage.get("completion_tokens") or 0)
-            timings = body.get("timings") or {}
-            tps = timings.get("predicted_per_second")
+            comp, tps = reply.output_tokens, reply.tokens_per_second
             if tps is None and elapsed_ms > 0 and comp > 0:
                 tps = comp / (elapsed_ms / 1000.0)
-            msg = ((body.get("choices") or [{}])[0]).get("message") or {}
-            preview = (msg.get("content") or msg.get("reasoning_content") or "").replace("\n", " ").strip()[:80]
+            preview = (reply.text or reply.reasoning).replace("\n", " ").strip()[:80]
             rows.append([mid, "成功", elapsed_ms, comp, round(float(tps or 0), 2), preview])
         except Exception as exc:
             elapsed_ms = int((time.perf_counter() - t0) * 1000)
@@ -562,6 +543,8 @@ def load_registry(role: str, memory_enabled: bool, has_skills: bool, disabled: s
         name = row["name"]
         if row["kind"] == "builtin":
             if name in PACK_TOOLS and name != pack_tool:
+                continue
+            if name in aibox.TOOLS and not aibox.configured():
                 continue
             if name not in BUILTIN_TOOLS or (name == "remember" and not memory_enabled) or (name == "use_skill" and not has_skills):
                 continue

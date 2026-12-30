@@ -657,7 +657,7 @@ def _m013_eval_runs(conn: Connection) -> None:
 
 
 def _m014_general_harness_tools(conn: Connection) -> None:
-    """注册 5 个通用 Harness 与 AI 盒子 Infra 工具，并默认启用通用体验行业包。"""
+    """注册 5 个通用 Harness 与 AI 盒子 Infra 工具；没有保存过行业包时默认启用通用体验行业包。"""
     new_tools = [
         ("run_python", "独立 Python 沙箱", "无需 SQL，在安全隔离沙箱中运行 Python 计算、数据分析与 ECharts 绘图", "viewer"),
         ("plan_tasks", "任务规划板", "复杂多步任务时显式拆解步骤并实时追踪执行进度（Claude Code / Cline 模式）", "viewer"),
@@ -672,10 +672,16 @@ def _m014_general_harness_tools(conn: Connection) -> None:
             ON CONFLICT (name) DO UPDATE SET display_name = EXCLUDED.display_name, description = EXCLUDED.description
         """), {"n": name, "d": display, "desc": desc, "r": role})
 
+    # 管理员已经选过行业包的部署保持原选择，升级不能改掉它
     conn.execute(text("""
         INSERT INTO system_settings (key, value) VALUES ('industry_pack', to_jsonb(CAST('general_harness' AS text)))
-        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+        ON CONFLICT (key) DO NOTHING
     """))
+
+
+def _m015_benchmark_admin_only(conn: Connection) -> None:
+    """测速会让盒子连续跑多个模型，默认只给管理员使用（管理员仍可在「工具管理」中调整）。"""
+    conn.execute(text("UPDATE agent_tools SET min_role = 'admin', updated_at = now() WHERE name = 'benchmark_local_model'"))
 
 
 MIGRATIONS: list[tuple[int, str, Callable[[Connection], None]]] = [
@@ -693,6 +699,7 @@ MIGRATIONS: list[tuple[int, str, Callable[[Connection], None]]] = [
     (12, "organizations, knowledge spaces and system settings", _m012_orgs_spaces_settings),
     (13, "accuracy evaluation runs", _m013_eval_runs),
     (14, "general harness tools and default pack", _m014_general_harness_tools),
+    (15, "restrict local model benchmark to admins", _m015_benchmark_admin_only),
 ]
 
 

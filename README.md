@@ -98,6 +98,9 @@ docker compose exec backend python -m backend.store_data.loader --reset /data/im
 
 升级时替换代码后重新执行 `docker compose up -d --build`，数据库迁移在后端启动时自动完成。
 
+> **升级后行业包变成了「通用智能体 · AI 盒子 Harness 体验」？** 管理员在 **设置 → 行业包** 中切换回「门店零售」即可，立即对所有成员生效，数据和知识库不受影响。
+> 有两种情况会遇到：曾升级到首次加入 AI 盒子功能的版本（当时的第 14 号迁移会直接改掉已保存的行业包，系统无法判断原来的选择，因此不会自动恢复）；或者从未在设置中选择过行业包，升级后使用新的默认值。已经保存过行业包的部署，现在升级会保留原来的选择。
+
 ## 本地开发
 
 ```bash
@@ -169,6 +172,7 @@ LLM_PROVIDER=openai_compatible LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=
 | `MEMORY_ENABLED` / `CONTEXT_COMPACT_RATIO` | 记忆开关、会话压缩阈值 |
 | `TOOL_HTTP_ALLOWED_HOSTS` | HTTP 工具允许访问的内网主机 |
 | `PYTHON_SANDBOX_*` | Python 分析沙箱开关、超时、内存与输入行数上限 |
+| `AI_BOX_BASE_URL` | 本地 AI 盒子的 OpenAI 兼容端点；配置后「发现」列出盒子里的模型，智能助手才会提供算力探测和本地模型测速工具（测速默认仅管理员可用，消耗的 token 计入使用量） |
 
 ## 项目结构
 
@@ -181,6 +185,7 @@ backend/
   kb/                   知识库：文档转换、切块、向量化、混合检索、RAG、Wiki
   routers/              认证、对话与记忆、知识库、门店数据导入、计费与发现、模型 / 工具 / 技能管理 API
   billing/              使用量计量、方案 + 余额扣费、账单、在线支付预留接口
+  aibox.py              AI 盒子客户端：模型目录、测速调用（发现与助手工具共用）
   market.py             「发现」目录：模型 / 技能 / 工具与用户启用状态（预留 AI 盒子接入点）
   packs.py              行业包：门店零售 / 通用数据分析的口径、专属分析、推荐问题
   evals/                准确率评测：评测集（参考 SQL 判分）、执行与命令行
