@@ -18,10 +18,12 @@ from __future__ import annotations
 
 import functools
 import inspect
+import ipaddress
 import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any, Iterator
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -491,11 +493,23 @@ def build_provider(provider: str, base_url: str, api_key: str, model: str, setti
     return AnthropicProvider(api_key, base_url.rstrip("/"), model, settings)
 
 
+def _is_local_url(url: str) -> bool:
+    """模型地址是否在本机或内网（决定界面标注「本地」还是「云端」）。"""
+    host = (urlsplit(url).hostname or "").lower()
+    if host in ("localhost", "host.docker.internal") or host.endswith((".local", ".lan", ".internal")):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_private
+    except ValueError:
+        return bool(host) and "." not in host  # 容器服务名，如 ollama
+
+
 def _env() -> Provider:
     global _env_provider
     if _env_provider is None:
         base = LLM_BASE_URL if LLM_PROVIDER == "openai_compatible" else ANTHROPIC_BASE_URL
         _env_provider = build_provider(LLM_PROVIDER, base, LLM_API_KEY, LLM_MODEL, ModelSettings())
+        _env_provider.kind = "local" if _is_local_url(base) else "cloud"
     return _env_provider
 
 

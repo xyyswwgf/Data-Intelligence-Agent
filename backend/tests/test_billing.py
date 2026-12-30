@@ -26,7 +26,7 @@ class TokenProvider(Provider):
 
 
 @pytest.fixture(autouse=True)
-def _provider():
+def _provider(kb_seed):
     set_provider(TokenProvider())
     yield
     set_provider(None)
