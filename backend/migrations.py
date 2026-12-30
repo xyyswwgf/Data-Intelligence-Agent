@@ -657,7 +657,7 @@ def _m013_eval_runs(conn: Connection) -> None:
 
 
 def _m014_general_harness_tools(conn: Connection) -> None:
-    """注册 5 个通用 Harness 与 AI 盒子 Infra 工具；没有保存过行业包时默认启用通用体验行业包。"""
+    """注册 5 个通用 Harness 与 AI 盒子 Infra 工具；全新部署默认启用通用体验行业包，已有部署的行业包不变。"""
     new_tools = [
         ("run_python", "独立 Python 沙箱", "无需 SQL，在安全隔离沙箱中运行 Python 计算、数据分析与 ECharts 绘图", "viewer"),
         ("plan_tasks", "任务规划板", "复杂多步任务时显式拆解步骤并实时追踪执行进度（Claude Code / Cline 模式）", "viewer"),
@@ -672,11 +672,13 @@ def _m014_general_harness_tools(conn: Connection) -> None:
             ON CONFLICT (name) DO UPDATE SET display_name = EXCLUDED.display_name, description = EXCLUDED.description
         """), {"n": name, "d": display, "desc": desc, "r": role})
 
-    # 管理员已经选过行业包的部署保持原选择，升级不能改掉它
+    # 升级不能改变正在使用的行业包：选过的保持原选择；从未选过的一直按门店零售运行，明确保存下来。
+    # 全新部署的所有迁移在同一个事务里执行（applied_at 相同），有更早的迁移记录说明是已有部署
+    upgrading = conn.execute(text("SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE applied_at < now())")).scalar()
     conn.execute(text("""
-        INSERT INTO system_settings (key, value) VALUES ('industry_pack', to_jsonb(CAST('general_harness' AS text)))
+        INSERT INTO system_settings (key, value) VALUES ('industry_pack', to_jsonb(CAST(:v AS text)))
         ON CONFLICT (key) DO NOTHING
-    """))
+    """), {"v": "retail_store" if upgrading else "general_harness"})
 
 
 def _m015_benchmark_admin_only(conn: Connection) -> None:

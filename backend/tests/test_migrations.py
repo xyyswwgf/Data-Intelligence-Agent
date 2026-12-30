@@ -52,6 +52,15 @@ def test_upgrade_keeps_saved_industry_pack(scratch_db, monkeypatch):
     assert _saved_pack(scratch_db) == "retail_store"
 
 
+def test_upgrade_without_saved_pack_stays_on_retail(scratch_db, monkeypatch):
+    """从未在设置中选过行业包的老部署一直按门店零售运行，升级后仍然是门店零售。"""
+    _migrate_to(monkeypatch, 13)
+    assert _saved_pack(scratch_db) is None
+
+    migrations.run_migrations()
+    assert _saved_pack(scratch_db) == "retail_store"
+
+
 def test_fresh_install_gets_default_industry_pack(scratch_db):
     migrations.run_migrations()
     assert _saved_pack(scratch_db) == "general_harness"
