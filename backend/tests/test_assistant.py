@@ -189,7 +189,7 @@ def test_citations_limited_to_readable_spaces(user, make_user, client):
     assert _verify_references(text_in, [], readable_spaces(user["id"])) == "结论"
 
 
-def test_rule_fallback_without_llm(user):
+def test_rule_fallback_without_llm(user, retail_pack):
     set_provider(Unconfigured())
     _, events = _run(user, "本月各门店毛利达成怎么样？")
     assert _of(events, "tool_call")[0]["name"] == "business_analysis"
@@ -312,3 +312,60 @@ def test_memory_api_crud_and_isolation(client, user, make_user):
     assert listing["enabled"] is True and mid in [m["id"] for m in listing["items"]]
     assert client.delete(f"/api/memories/{mid}", headers=user["headers"]).status_code == 200
     assert client.delete("/api/memories", headers=user["headers"]).json()["deleted"] >= 0
+
+
+def test_follow_up_sees_history_and_evidence_once(user):
+    """同一对话的追问：上一轮问答和取证记录（用过的 SQL）都在上下文里，本轮问题只出现一次。"""
+    sql = 'SELECT COUNT(*) AS "订单数" FROM fact_store_sales'
+    provider = ScriptedProvider([
+        LLMResponse(tool_calls=[ToolCall("q1", "run_sql", {"sql": sql})]),
+        LLMResponse(text="一共有若干笔订单。"),
+        LLMResponse(text="好的，按月拆分如下。"),
+    ])
+    set_provider(provider)
+    # remember=False：不触发后台记忆抽取，避免它抢走脚本里的下一条回复
+    from backend.assistant import sessions
+    from backend.assistant.agent import run_turn
+
+    sid = sessions.create_session(user["id"])["id"]
+    first = list(run_turn(user, sid, "一共有多少订单？", remember=False))
+    assert _of(first, "context")[0]["history_turns"] == 0
+    first_call = provider.calls[0]["messages"]
+    assert [m["content"] for m in first_call if m["role"] == "user"] == ["一共有多少订单？"]  # 不重复
+
+    second = list(run_turn(user, sid, "把刚才的数据按月拆分", remember=False))
+    assert _of(second, "context")[0]["history_turns"] == 1
+    follow = next(c for c in provider.calls if c["messages"][-1]["content"] == "把刚才的数据按月拆分")["messages"]
+    assert [m["role"] for m in follow] == ["user", "assistant", "user"]
+    assert follow[0]["content"] == "一共有多少订单？"
+    assert "一共有若干笔订单" in follow[1]["content"]
+    assert "取证记录" in follow[1]["content"] and "fact_store_sales" in follow[1]["content"]
+    assert sum(m["content"] == "把刚才的数据按月拆分" for m in follow) == 1
+
+
+def test_evidence_digest_skips_duplicates_and_marks_failures():
+    from backend.assistant.context import evidence_digest
+
+    trace = [
+        {"type": "tool_call", "id": "a", "name": "run_sql", "args": {"sql": "SELECT\n  x FROM t"}},
+        {"type": "tool_result", "id": "a", "ok": False, "summary": "执行失败"},
+        {"type": "tool_call", "id": "b", "name": "list_tables", "args": {}},
+        {"type": "tool_result", "id": "b", "ok": False, "summary": "重复调用已跳过"},
+    ]
+    digest = evidence_digest(trace)
+    assert "run_sql：SELECT x FROM t → 执行失败" in digest
+    assert "list_tables" not in digest
+    assert evidence_digest([]) == "" and evidence_digest(None) == ""
+
+
+def test_analysis_digest_lists_every_product_line():
+    """给模型的分析摘要要包含全部产品线：只给前三条时，模型会回答成「一共三类产品」"""
+    from backend.assistant.tools import _analysis_digest
+
+    types = [{"产品线": f"系列{i}", "销售额": 100.0, "毛利": 100.0 - i, "件数": 1, "毛利占比": 0.2} for i in range(5)]
+    digest = _analysis_digest({"report": {"summary": "s", "findings": ["共 5 条产品线，毛利贡献最大的 3 条是系列0、系列1、系列2。"]},
+                               "metrics": [], "attribution": {"types": types}})
+    assert "全部 5 条" in digest
+    assert all(t["产品线"] in digest for t in types)
+    # CSV 通用分析没有产品线结构，不应报错
+    assert "产品线" not in _analysis_digest({"report": {"summary": "s"}, "metrics": [], "attribution": {}})

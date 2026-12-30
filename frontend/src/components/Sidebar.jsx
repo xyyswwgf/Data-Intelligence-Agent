@@ -1,4 +1,5 @@
 import Icon from "./Icon";
+import { BrandMark } from "./Abacus";
 import UserMenu from "./UserMenu";
 
 const MODULES = [
@@ -54,9 +55,8 @@ function ChatNav({ onNewChat, onOpenData, tables, targetTable, onSelectTable, se
         {sessions.length === 0 && <p className="side-empty">还没有对话</p>}
         <div className="side-scroll">
           {sessions.map((item) => (
-            <div key={item.id} className={`side-item history session ${item.id === activeSessionId ? "active" : ""}`}>
+            <div key={item.id} className={`side-item session ${item.id === activeSessionId ? "active" : ""}`}>
               <button type="button" className="session-open" onClick={() => onSelectSession(item.id)} title={item.title}>
-                <Icon name="history" size={15} />
                 <span className="side-text">{item.title}</span>
               </button>
               <button
@@ -87,9 +87,9 @@ export default function Sidebar({ open, onClose, module, onNavigate, onSlot, cha
   return (
     <>
       <div className={`sidebar-scrim ${open ? "show" : ""}`} onClick={onClose} />
-      <aside className={`sidebar ${open ? "open" : ""}`}>
+      <aside className={`sidebar on-pine ${open ? "open" : ""}`}>
         <div className="brand">
-          <span className="orb orb-sm" />
+          <BrandMark size={34} />
           <div>
             <strong>DataMind</strong>
             <small>数据智能 Agent</small>
@@ -101,7 +101,7 @@ export default function Sidebar({ open, onClose, module, onNavigate, onSlot, cha
             <button type="button" className="side-item" onClick={onBack}>
               <Icon name="back" size={16} /> <span className="side-text">返回应用</span>
             </button>
-            <div className="module-title"><Icon name="settings" size={16} /> 设置</div>
+            <div className="module-title">设置</div>
           </div>
         ) : (
           <div className="module-switch" role="tablist" aria-label="切换模块">
@@ -114,7 +114,7 @@ export default function Sidebar({ open, onClose, module, onNavigate, onSlot, cha
                 className={module === m.id ? "active" : ""}
                 onClick={() => onNavigate(m.path)}
               >
-                <Icon name={m.icon} size={15} /> {m.label}
+                <Icon name={m.icon} size={17} /> {m.label}
               </button>
             ))}
           </div>

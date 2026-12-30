@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import { ROLE_LABEL, SETTINGS_SHORTCUT, formatCredits } from "../navigation";
+import { setTheme, useThemePreference } from "../theme";
+
+const THEME_SHORT = [["auto", "自动"], ["light", "浅色"], ["dark", "深色"]];
 
 /**
  * 左下角用户入口：点击头像卡片弹出菜单（方案与剩余额度、设置、使用量、方案、退出）。
@@ -9,6 +12,7 @@ import { ROLE_LABEL, SETTINGS_SHORTCUT, formatCredits } from "../navigation";
 export default function UserMenu({ user, online, account, onOpenSettings, onLogout }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
+  const theme = useThemePreference();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -65,6 +69,15 @@ export default function UserMenu({ user, online, account, onOpenSettings, onLogo
               <Icon name="shield" size={16} /> <span>管理成员与计费</span>
             </button>
           )}
+          <div className="user-menu-sep" />
+          <div className="user-menu-theme">
+            外观
+            <div className="segmented small" role="group" aria-label="外观">
+              {THEME_SHORT.map(([id, label]) => (
+                <button type="button" key={id} className={theme === id ? "active" : ""} aria-pressed={theme === id} onClick={() => setTheme(id)}>{label}</button>
+              ))}
+            </div>
+          </div>
           <div className="user-menu-sep" />
           <button type="button" role="menuitem" onClick={pick(() => onOpenSettings("about"))}>
             <Icon name="info" size={16} /> <span>关于与帮助</span>

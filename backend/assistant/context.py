@@ -8,6 +8,7 @@
   ④ 召回的相关记忆                ≤ 6%
   ⑤ 会话滚动摘要                  ≤ 12%
   ⑥ 最近的对话原文                剩余预算，从最新往前填，至少保留上一轮
+     助手回答后附「取证记录」（用过的 SQL、检索词和结果概要），追问「刚才的数据按月拆分」时模型知道之前查了什么
 超出预算时从低优先级开始裁剪，并把各部分占用返回给前端展示。
 """
 
@@ -23,6 +24,31 @@ from backend.assistant.tokens import estimate_tokens, truncate_to_tokens
 from backend.config import LLM_CONTEXT_WINDOW, LLM_MAX_OUTPUT_TOKENS
 
 
+_EVIDENCE_TOKENS = 400  # 每轮取证记录的上限
+_EVIDENCE_ARG = {"run_sql": "sql", "python_analysis": "sql", "search_knowledge": "query", "describe_tables": "tables",
+                 "business_analysis": "question", "analyze_imported_table": "question", "run_python": "purpose"}
+
+
+def evidence_digest(trace: list[dict] | None) -> str:
+    """把一轮回答的工具调用压缩成几行：调用了什么、关键参数、结果概要（不含明细数据）。"""
+    if not trace:
+        return ""
+    results = {e.get("id"): e for e in trace if e.get("type") == "tool_result"}
+    lines = []
+    for call in (e for e in trace if e.get("type") == "tool_call"):
+        result = results.get(call.get("id")) or {}
+        if result.get("summary") == "重复调用已跳过":
+            continue
+        arg = (call.get("args") or {}).get(_EVIDENCE_ARG.get(call.get("name"), ""), "")
+        arg = " ".join(str(arg).split())[:300] if arg else ""
+        ok = result.get("ok", True)
+        status = result.get("summary") or ("成功" if ok else "失败")
+        lines.append(f"- {call.get('name')}{'：' + arg if arg else ''} → {status}{'' if ok or '失败' in status else '（失败）'}")
+    if not lines:
+        return ""
+    return truncate_to_tokens("〔取证记录：本轮回答用过的工具〕\n" + "\n".join(lines), _EVIDENCE_TOKENS)
+
+
 @dataclass
 class BuiltContext:
     system: str
@@ -30,6 +56,7 @@ class BuiltContext:
     usage: dict[str, int] = field(default_factory=dict)
     memories: list[dict] = field(default_factory=list)
     dropped_messages: int = 0
+    history_turns: int = 0
 
     def total(self) -> int:
         return sum(self.usage.values())
@@ -81,12 +108,18 @@ def build_context(
         remaining -= usage["summary"]
         sections.append(summary)
 
-    # 最近的对话原文：从最新往前填，直到预算用完；超长消息截断
+    # 最近的对话原文：从最新往前填，直到预算用完；超长消息截断。本轮提问已落库（current_seq），不重复放入
     history = get_messages(session["id"], session.get("summary_upto", 0))
+    if session.get("current_seq"):
+        history = [m for m in history if m["seq"] < session["current_seq"]]
     picked: list[dict] = []
     used = 0
     for msg in reversed(history):
         content = msg["content"] or ""
+        if msg["role"] == "assistant":
+            digest = evidence_digest(msg.get("trace"))
+            if digest:
+                content = f"{content}\n\n{digest}"
         cost = estimate_tokens(content)
         if used + cost > remaining:
             if len(picked) < 2:  # 至少保留上一轮问答
@@ -102,12 +135,15 @@ def build_context(
         picked.pop(0)
     usage["history"] = used
     dropped = len(history) - len(picked)
+    turns = sum(1 for m in picked if m["role"] == "user")
 
     system = base_system + ("\n\n" + "\n\n".join(sections) if sections else "")
     messages = picked + [{"role": "user", "content": question}]
-    return BuiltContext(system=system, messages=messages, usage=usage, memories=memories, dropped_messages=dropped)
+    return BuiltContext(system=system, messages=messages, usage=usage, memories=memories, dropped_messages=dropped,
+                        history_turns=turns)
 
 
 def usage_report(ctx: BuiltContext, window: int = LLM_CONTEXT_WINDOW) -> dict[str, Any]:
     return {"window": window, "used": ctx.total(), "parts": ctx.usage, "dropped_messages": ctx.dropped_messages,
+            "history_turns": ctx.history_turns,
             "memories": [{"id": m["id"], "content": m["content"], "pinned": m["pinned"]} for m in ctx.memories]}

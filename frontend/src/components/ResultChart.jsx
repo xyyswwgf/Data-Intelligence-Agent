@@ -1,6 +1,5 @@
-import ReactECharts from "echarts-for-react";
+import Chart from "./Chart";
 import Icon from "./Icon";
-import { CHART_THEME } from "../utils/echartsTheme";
 
 /**
  * =========================================================================
@@ -12,7 +11,7 @@ import { CHART_THEME } from "../utils/echartsTheme";
  *
  * 设计思路:
  *   - 接收 { chartType, xAxis, yAxis } 配置，而非让组件自己猜测
- *   - 柱状图使用圆角顶部 + 阴影提示，折线图使用平滑曲线 + 十字准星
+ *   - 柱状图使用圆角顶部 + 阴影提示，折线图直连数据点 + 十字准星
  *   - X 轴标签过长时自动旋转
  *   - 支持多 Y 轴系列（如同时展示 sales_volume 和 total_amount）
  *   - 图表标题根据列名动态生成，语义化
@@ -74,7 +73,6 @@ export default function ResultChart({ columns, data, chartConfig }) {
         // 兼容字符串形式的数值
         return typeof val === "string" ? parseFloat(val) : val;
       }),
-      smooth: chartType === "line",
       emphasis: {
         focus: "series",
       },
@@ -90,16 +88,6 @@ export default function ResultChart({ columns, data, chartConfig }) {
       trigger: "axis",
       axisPointer: {
         type: chartType === "line" ? "cross" : "shadow",
-        crossStyle: { color: "#999" },
-      },
-      valueFormatter: (value) => {
-        if (typeof value === "number") {
-          return value.toLocaleString("zh-CN", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          });
-        }
-        return value;
       },
     },
 
@@ -146,18 +134,6 @@ export default function ResultChart({ columns, data, chartConfig }) {
       type: "value",
       name: yAxis.join(" / "),
       nameTextStyle: { fontSize: 11 },
-      axisLabel: {
-        formatter: (value) => {
-          // 大数字格式化（万、千）
-          if (Math.abs(value) >= 10000) {
-            return (value / 10000).toFixed(1) + "万";
-          }
-          if (Math.abs(value) >= 1000) {
-            return (value / 1000).toFixed(1) + "k";
-          }
-          return value;
-        },
-      },
     },
 
     // 系列
@@ -170,13 +146,7 @@ export default function ResultChart({ columns, data, chartConfig }) {
         <Icon name={chartType === "line" ? "trend" : "chart"} size={15} />
         {generateChartTitle(chartType, xAxis, yAxis)}
       </h4>
-      <ReactECharts
-        option={chartOption}
-        theme={CHART_THEME}
-        style={{ height: "360px", width: "100%" }}
-        notMerge={true}
-        lazyUpdate={true}
-      />
+      <Chart option={chartOption} height={340} />
     </div>
   );
 }

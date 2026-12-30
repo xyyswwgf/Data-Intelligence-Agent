@@ -191,6 +191,10 @@ def _analysis_digest(result: dict) -> str:
     parts = [f"结论：{report.get('summary', '')}", f"指标：{metrics}"]
     if report.get("findings"):
         parts.append("发现：\n" + "\n".join(f"- {f}" for f in report["findings"]))
+    types = (result.get("attribution") or {}).get("types") or []
+    if types and "毛利占比" in types[0]:  # 门店分析：把完整的产品线结构给模型，避免只看到「发现」里的前三条
+        parts.append(f"产品线毛利结构（全部 {len(types)} 条）：" + "；".join(
+            f"{t['产品线']} {t['毛利']:,.0f} 元（{t['毛利占比']:.1%}）" for t in types))
     if result.get("errors"):
         parts.append(f"错误：{result['errors']}")
     return truncate_to_tokens("\n".join(parts), _TOOL_RESULT_TOKENS)

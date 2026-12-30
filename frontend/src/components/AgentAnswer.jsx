@@ -1,9 +1,8 @@
-import ReactECharts from "echarts-for-react";
+import Chart from "./Chart";
 import Icon from "./Icon";
 import ResultChart from "./ResultChart";
 import ResultTable from "./ResultTable";
 import { downloadAnalysisReport } from "../api";
-import { CHART_THEME } from "../utils/echartsTheme";
 import { formatCell, formatMetric, formatPercent } from "../utils/format";
 
 // ---------------------------------------------------------------------------
@@ -12,9 +11,21 @@ import { formatCell, formatMetric, formatPercent } from "../utils/format";
 
 const LOWER_IS_BETTER = /退款|成本|花费|缺失|异常/;
 
+/** 指标条里的大数按万 / 亿缩写，完整数值放在悬停提示里 */
+function shortMetric(value, name) {
+  const n = Number(value);
+  if (/率|占比/.test(name) || !Number.isFinite(n) || Math.abs(n) < 1e5) return formatMetric(value, name);
+  const [base, unit] = Math.abs(n) >= 1e8 ? [1e8, "亿"] : [1e4, "万"];
+  return <>{(n / base).toLocaleString("zh-CN", { maximumFractionDigits: 2 })}<small>{unit}</small></>;
+}
+
 function MetricGrid({ metrics }) {
   if (!metrics?.length) return null;
+  // 所有指标的对比口径相同时只在下方说明一次，不在每个数字旁重复
+  const labels = [...new Set(metrics.filter((m) => m.change_rate != null).map((m) => m.comparison || "环比"))];
+  const shared = labels.length === 1 ? labels[0] : null;
   return (
+    <>
     <div className="metric-grid">
       {metrics.map((metric) => {
         const hasDelta = metric.change_rate !== null && metric.change_rate !== undefined;
@@ -24,17 +35,19 @@ function MetricGrid({ metrics }) {
         return (
           <div className="metric-card" key={metric.name}>
             <span className="metric-name">{metric.name}</span>
-            <strong>{formatMetric(metric.current, metric.name)}</strong>
+            <strong title={formatMetric(metric.current, metric.name)}>{shortMetric(metric.current, metric.name)}</strong>
             {hasDelta && (
               <span className={`delta ${good ? "up" : "down"}`}>
                 {up ? "↑" : "↓"} {formatPercent(Math.abs(metric.change_rate))}
-                <small>{metric.comparison || "环比"}</small>
+                {!shared && <small>{metric.comparison || "环比"}</small>}
               </span>
             )}
           </div>
         );
       })}
     </div>
+    {shared && <p className="metric-note">涨跌为{shared}</p>}
+    </>
   );
 }
 
@@ -51,13 +64,7 @@ function AgentCharts({ charts }) {
           <h4 className="panel-title">
             <Icon name={chart.type === "line" ? "trend" : "chart"} size={15} /> {chart.title}
           </h4>
-          <ReactECharts
-            option={chart.echarts_option}
-            theme={CHART_THEME}
-            style={{ height: 280, width: "100%" }}
-            notMerge
-            lazyUpdate
-          />
+          <Chart option={chart.echarts_option} height={280} />
         </div>
       ))}
     </div>
