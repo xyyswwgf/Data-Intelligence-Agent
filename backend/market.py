@@ -8,13 +8,12 @@
 
 from __future__ import annotations
 
-import os
 import time
 from typing import Any
 
-import httpx
 from sqlalchemy import text
 
+from backend import aibox
 from backend.database import get_connection
 
 KINDS = ("model", "skill", "tool")
@@ -74,6 +73,8 @@ def _tools(off: set[str], role: str) -> list[dict[str, Any]]:
             continue
         if t["name"] in PACK_TOOLS and t["name"] != pack_tool:
             continue
+        if t["name"] in aibox.TOOLS and not aibox.configured():
+            continue
         builtin = t["kind"] == "builtin"
         items.append({
             "kind": "tool", "key": t["name"], "name": t["display_name"], "description": t["description"],
@@ -85,17 +86,14 @@ def _tools(off: set[str], role: str) -> list[dict[str, Any]]:
 
 
 def _fetch_aibox_models(force: bool = False) -> tuple[bool, str, list[dict[str, Any]]]:
-    base = (os.getenv("AI_BOX_BASE_URL") or "").strip().rstrip("/")
+    base = aibox.base_url()
     if not base:
         return False, "", []
     now = time.monotonic()
     if not force and _EXTERNAL_CACHE["raw"] is not None and now - _EXTERNAL_CACHE["ts"] < 60:
         return bool(_EXTERNAL_CACHE["connected"]), base, list(_EXTERNAL_CACHE["raw"])
     try:
-        with httpx.Client(timeout=3.0) as client:
-            resp = client.get(f"{base}/models")
-            resp.raise_for_status()
-            raw = resp.json().get("data") or []
+        raw = aibox.list_models(timeout=3.0)
         _EXTERNAL_CACHE.update({"ts": now, "raw": raw, "connected": True})
         return True, base, list(raw)
     except Exception:

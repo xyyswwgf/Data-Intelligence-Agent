@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, Collection
 
 from sqlalchemy import text
 
@@ -27,6 +27,8 @@ class IndustryPack:
     code: str
     name: str
     description: str
+    # 智能助手系统提示开头的自我介绍：「你是 DataMind，{identity}，服务于 …」
+    identity: str = "企业内部的数据智能助手"
     # 专属分析流程（输入框中的第二个模式）；None 表示只能分析导入的数据表
     analysis_label: str | None = None
     analysis_tool: str | None = None  # 提供给智能助手的内置工具名
@@ -35,6 +37,8 @@ class IndustryPack:
     sql_examples: str = ""
     # 追加到智能助手系统提示中的行业说明
     assistant_hint: str = ""
+    # 工具标识 → 何时使用的说明；只在该工具本轮可用时追加，避免引导模型去调用没有提供的工具
+    tool_hints: dict[str, str] = field(default_factory=dict)
     # 未配置大模型时，命中这些词就走专属分析流程
     analysis_words: tuple[str, ...] = ()
     # 首页推荐问题（按模式）和输入框提示
@@ -44,6 +48,11 @@ class IndustryPack:
     store_import: bool = False
     # 数据时间范围提示（SQL 生成与助手用来理解「本月」）
     coverage: Callable[[], str] | None = None
+
+    def hint_for(self, tools: Collection[str]) -> str:
+        """系统提示中的行业说明 + 本轮可用工具的说明。"""
+        extra = [f"\n- {hint}" for name, hint in self.tool_hints.items() if name in tools]
+        return self.assistant_hint + "".join(extra) + ("\n" if extra else "")
 
     def public(self) -> dict[str, Any]:
         return {
@@ -157,16 +166,19 @@ GENERAL_HARNESS = IndustryPack(
     code="general_harness",
     name="通用智能体 · AI 盒子 Harness 体验",
     description="不限行业与任务：直接体验本地大模型、独立 Python 沙箱计算与画图、显式任务规划、AI 盒子 30 模型算力盘点、多模型本地推理测速对比与语义向量能力。",
+    identity="运行在荣耀天工本地 AI 盒子上的通用智能体与数据智能助手",
     sql_rules="当前不限行业；若用户导入了数据表则按实际表结构与注释查询，否则优先使用独立 Python 沙箱与 AI 盒子工具。",
     assistant_hint=(
         "当前为【通用智能体 & AI 盒子 Harness 体验模式】，不限行业与任务！\n"
         "- 复杂多步任务可先调用 plan_tasks 拆解计划，让用户清楚看到执行轨迹；\n"
         "- 数学计算、统计模拟、财务试算、数据处理、生成 ECharts 图表，直接用 run_python（无需先查 SQL）；\n"
-        "- 询问本机模型/算力/推理架构时调用 inspect_aibox_infra；\n"
-        "- 对比多个本地模型速度/吞吐量时调用 benchmark_local_model；\n"
         "- 体验本地语义向量与文本相似度时调用 semantic_similarity；\n"
         "- 涉及用户上传的知识库或数据表时，再按需调用 search_knowledge / list_tables / run_sql。"
     ),
+    tool_hints={
+        "inspect_aibox_infra": "询问本机模型/算力/推理架构时调用 inspect_aibox_infra；",
+        "benchmark_local_model": "对比多个本地模型速度/吞吐量时调用 benchmark_local_model。",
+    },
     analysis_words=("测速", "对比", "模型", "计算", "画图", "规划", "相似度"),
     suggestions={
         "assistant": [
