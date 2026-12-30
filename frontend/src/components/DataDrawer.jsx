@@ -3,154 +3,98 @@ import { createPortal } from "react-dom";
 import Icon from "./Icon";
 import CsvUploader from "./CsvUploader";
 import { previewTable } from "../api";
-import { extractErrorMessage } from "../utils/format";
+import { extractErrorMessage, numericColumns } from "../utils/format";
 
+const PAGE_SIZE = 50;
+
+/** 数据表在线预览：关键词筛选 + 翻页 */
 function TablePreviewModal({ tableName, onClose, onAskTable }) {
-  const [res, setRes] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [q, setQ] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [offset, setOffset] = useState(0);
-  const limit = 50;
+  const [loaded, setLoaded] = useState({ key: null, data: null, error: null });
+
+  // 当前请求与已加载结果的 key 不一致即为加载中；翻页时保留上一页内容，避免闪空
+  const key = `${tableName}|${offset}|${q}`;
+  const loading = loaded.key !== key;
+  const res = loaded.data;
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(null);
-    previewTable(tableName, { limit, offset, q })
-      .then((data) => { if (active) setRes(data); })
-      .catch((err) => { if (active) setError(extractErrorMessage(err)); })
-      .finally(() => { if (active) setLoading(false); });
+    previewTable(tableName, { limit: PAGE_SIZE, offset, q })
+      .then((data) => active && setLoaded({ key, data, error: null }))
+      .catch((err) => active && setLoaded({ key, data: null, error: extractErrorMessage(err) }));
     return () => { active = false; };
-  }, [tableName, offset, q]);
+  }, [key, tableName, offset, q]);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const search = (value) => {
+    setSearchInput(value);
     setOffset(0);
-    setQ(searchInput.trim());
+    setQ(value.trim());
   };
 
+  const isNum = res ? numericColumns(res.columns, res.data) : [];
   const total = res?.total_rows ?? 0;
   const start = total === 0 ? 0 : offset + 1;
-  const end = Math.min(offset + limit, total);
+  const end = Math.min(offset + PAGE_SIZE, total);
 
   return createPortal(
-    <div
-      style={{
-        position: "fixed", inset: 0, zIndex: 1200,
-        background: "rgba(15, 23, 42, 0.55)", backdropFilter: "blur(3px)",
-        display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
-      }}
-      onClick={onClose}
-    >
-      <div
-        style={{
-          background: "var(--surface, #fff)", color: "var(--text, #0f172a)",
-          width: "min(1280px, 95vw)", height: "min(84vh, 820px)",
-          borderRadius: 14, boxShadow: "0 24px 60px rgba(0,0,0,0.28)",
-          display: "flex", flexDirection: "column", overflow: "hidden",
-          border: "1px solid var(--border, #e2e8f0)",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header style={{
-          padding: "14px 18px", borderBottom: "1px solid var(--border, #e2e8f0)",
-          display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
-        }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Icon name="table" size={18} />
-              <strong style={{ fontSize: 16 }}>{tableName}</strong>
-              {res && <span className="tag">{total.toLocaleString("zh-CN")} 行</span>}
-            </div>
-            {res?.comment && (
-              <p className="muted" style={{ margin: "4px 0 0", fontSize: 12, lineHeight: 1.4 }}>{res.comment}</p>
-            )}
+    <div className="conflict-overlay" onClick={onClose}>
+      <div className="table-modal" role="dialog" aria-modal="true" aria-label={`预览 ${tableName}`} onClick={(e) => e.stopPropagation()}>
+        <header className="table-modal-head">
+          <div className="table-modal-title">
+            <strong>{tableName}</strong>
+            {res?.comment && <p>{res.comment}</p>}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            {onAskTable && (
-              <button type="button" className="btn primary small" onClick={() => { onAskTable(tableName); onClose(); }}>
-                <Icon name="sparkles" size={14} /> 用 AI 提问此表
-              </button>
-            )}
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭">
-              <Icon name="x" size={18} />
-            </button>
-          </div>
-        </header>
-
-        <form onSubmit={handleSearch} style={{
-          padding: "10px 18px", borderBottom: "1px solid var(--border, #e2e8f0)",
-          display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
-        }}>
-          <div className="wiki-search grow" style={{ maxWidth: 420 }}>
-            <Icon name="search" size={15} />
-            <input
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="输入关键词全表筛选（如公司名、设备型号、日期）…"
-            />
-          </div>
-          <button type="submit" className="btn small">筛选</button>
-          {q && (
-            <button type="button" className="btn ghost small" onClick={() => { setSearchInput(""); setQ(""); setOffset(0); }}>
-              清除筛选
+          {onAskTable && (
+            <button type="button" className="btn-secondary btn-sm" onClick={() => { onAskTable(tableName); onClose(); }}>
+              <Icon name="code" size={14} /> 在对话中查询
             </button>
           )}
-          <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-            <span className="muted">显示 {start}–{end} / {total}</span>
-            <button type="button" className="btn ghost small" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - limit))}>
-              上一页
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭">
+            <Icon name="x" size={18} />
+          </button>
+        </header>
+
+        <form className="table-modal-bar" onSubmit={(e) => { e.preventDefault(); search(searchInput); }}>
+          <div className="wiki-search grow">
+            <Icon name="search" size={15} />
+            <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="按关键词筛选整张表" aria-label="筛选关键词" />
+          </div>
+          <button type="submit" className="btn-secondary btn-sm">筛选</button>
+          {q && <button type="button" className="btn-cancel btn-sm" onClick={() => search("")}>清除</button>}
+          <div className="table-modal-pager">
+            <span>{start.toLocaleString("zh-CN")}–{end.toLocaleString("zh-CN")}，共 {total.toLocaleString("zh-CN")} 行</span>
+            <button type="button" className="icon-btn small" aria-label="上一页" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
+              <Icon name="chevron" size={15} className="flip" />
             </button>
-            <button type="button" className="btn ghost small" disabled={offset + limit >= total || loading} onClick={() => setOffset(offset + limit)}>
-              下一页
+            <button type="button" className="icon-btn small" aria-label="下一页" disabled={offset + PAGE_SIZE >= total || loading} onClick={() => setOffset(offset + PAGE_SIZE)}>
+              <Icon name="chevron" size={15} />
             </button>
           </div>
         </form>
 
-        <div style={{ flex: 1, overflow: "auto", padding: "0 18px 18px" }}>
-          {error && <div className="callout danger" style={{ marginTop: 12 }}><Icon name="alert" size={16} /><span>{error}</span></div>}
-          {loading && <div style={{ padding: 24, textAlign: "center" }}><span className="spinner" /></div>}
-          {!loading && res && res.data.length === 0 && (
-            <p className="side-empty" style={{ padding: 32, textAlign: "center" }}>没有符合条件的记录</p>
-          )}
-          {!loading && res && res.data.length > 0 && (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5, marginTop: 10 }}>
+        <div className={`table-modal-body ${loading && res ? "is-loading" : ""}`}>
+          {loaded.error && <div className="callout danger"><Icon name="alert" size={16} /><span>{loaded.error}</span></div>}
+          {loading && !res && <div className="wiki-loading"><span className="spinner" /></div>}
+          {res && res.data.length === 0 && <p className="side-empty">没有符合条件的记录</p>}
+          {res && res.data.length > 0 && (
+            <table className="result-table">
               <thead>
-                <tr>
-                  {res.columns.map((c) => (
-                    <th
-                      key={c}
-                      title={res.column_comments?.[c] || c}
-                      style={{
-                        position: "sticky", top: 0, background: "var(--surface-2, #f8fafc)",
-                        textAlign: "left", padding: "8px 10px", borderBottom: "2px solid var(--border, #e2e8f0)",
-                        whiteSpace: "nowrap", fontWeight: 600,
-                      }}
-                    >
-                      {c}
-                    </th>
-                  ))}
-                </tr>
+                <tr>{res.columns.map((c, i) => <th key={c} className={isNum[i] ? "is-num" : undefined} title={res.column_comments?.[c] || c}>{c}</th>)}</tr>
               </thead>
               <tbody>
                 {res.data.map((row, ri) => (
-                  <tr key={ri} style={{ borderBottom: "1px solid var(--border, #eef2f7)" }}>
+                  <tr key={ri}>
                     {row.map((cell, ci) => {
                       const val = cell === null || cell === undefined ? "" : String(cell);
-                      return (
-                        <td
-                          key={ci}
-                          title={val}
-                          style={{
-                            padding: "7px 10px", maxWidth: 280, overflow: "hidden",
-                            textOverflow: "ellipsis", whiteSpace: "nowrap",
-                          }}
-                        >
-                          {val}
-                        </td>
-                      );
+                      return <td key={ci} className={isNum[ci] ? "is-num" : undefined} title={val}>{val}</td>;
                     })}
                   </tr>
                 ))}
@@ -184,22 +128,14 @@ function SourceInfo({ info, onSelectTable }) {
         <h4 className="panel-title">
           <Icon name="table" size={15} /> 数据表 <span className="count">{tables.length}</span>
         </h4>
-        <p className="muted" style={{ fontSize: 12, margin: "0 0 8px" }}>点击任意表名即可在线预览与筛选数据内容</p>
         <ul className="source-tables">
           {tables.map((t) => (
-            <li
-              key={t.table_name}
-              onClick={() => onSelectTable(t.table_name)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => e.key === "Enter" && onSelectTable(t.table_name)}
-              style={{ cursor: "pointer" }}
-              title="点击查看此表数据内容"
-            >
-              <code>{t.table_name}</code>
-              <span>
-                {t.row_count.toLocaleString("zh-CN")} 行{t.imported && <em>导入</em>} · 预览 →
-              </span>
+            <li key={t.table_name}>
+              <button type="button" onClick={() => onSelectTable(t.table_name)} title="预览数据">
+                <code>{t.table_name}</code>
+                <span>{t.imported && <em>导入</em>} {t.row_count.toLocaleString("zh-CN")} 行</span>
+                <Icon name="chevron" size={13} />
+              </button>
             </li>
           ))}
         </ul>
@@ -222,8 +158,7 @@ function SourceInfo({ info, onSelectTable }) {
 }
 
 /** 右侧抽屉：导入 CSV / 数据源信息 + 点击表名在线预览数据 */
-export default function DataDrawer({ open, onClose, info, onImportComplete, onQueryTable, onAnalyzeTable }) {
-  const [tab, setTab] = useState("source");
+export default function DataDrawer({ open, tab, onTabChange: setTab, onClose, info, onImportComplete, onQueryTable, onAnalyzeTable }) {
   const [previewName, setPreviewName] = useState(null);
   return (
     <>

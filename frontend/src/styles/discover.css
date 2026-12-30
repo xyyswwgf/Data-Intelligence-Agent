@@ -1,0 +1,192 @@
+/* 发现：模型 / 技能 / 工具目录 */
+
+/* ── 发现 ── */
+
+.discover-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.discover-toolbar .wiki-search.grow {
+  flex: 1;
+  max-width: 420px;
+}
+
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.market-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.market-card:hover {
+  border-color: var(--border-strong);
+}
+
+.market-card.off {
+  opacity: 0.62;
+}
+
+.market-card header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.market-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.market-icon.model {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.market-icon.skill {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.market-icon.tool {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.market-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.market-title strong,
+.market-title small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.market-title small {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.market-card p {
+  flex: 1;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.market-card footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.market-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.market-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+  padding: 16px 18px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-2);
+}
+
+.market-banner > .icon {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.market-banner strong,
+.market-banner span {
+  display: block;
+}
+
+.market-banner span {
+  font-size: var(--fs-sm);
+}
+
+.side-item.static:hover {
+  background: transparent;
+  color: inherit;
+}
+
+a.side-item {
+  text-decoration: none;
+}
+
+@media (max-width: 700px) {
+  .discover-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .discover-toolbar .wiki-search.grow {
+    max-width: none;
+  }
+
+  .settings-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .settings-row select,
+  .settings-form input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .quota-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ── 知识空间 ── */
+
+.space-switch {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+
+.space-switch button {
+  justify-content: center;
+}
+
+.space-switch button.active .space-count {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}

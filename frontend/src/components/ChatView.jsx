@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import Composer from "./Composer";
 import Icon from "./Icon";
+import Abacus, { BrandMark } from "./Abacus";
 import KbAnswer from "./KbAnswer";
 import { AgentAnswer, QueryAnswer } from "./AgentAnswer";
 import { CompletedSteps, PendingSteps } from "./ThinkingSteps";
@@ -32,9 +33,9 @@ function turnKind(turn) {
 }
 
 const HERO_SUB = {
-  assistant: "我会自己规划步骤：查知识库、找数据表、写 SQL、做归因，并记住你的偏好",
-  kb: "基于企业知识库回答，每个结论都标注来源页面，可点击核对原文",
-  query: "用自然语言查数据，自动生成并校验只读 SQL",
+  assistant: "直接说业务问题，我会查资料、算数据，再给出结论和依据。",
+  kb: "只根据知识库回答，每个结论都标注来源页面，可以点开核对原文。",
+  query: "用自然语言查数据，自动生成并校验只读 SQL。",
 };
 
 function Turn({ turn, innerRef, onOpenPage, pack }) {
@@ -53,7 +54,7 @@ function Turn({ turn, innerRef, onOpenPage, pack }) {
         </div>
       </div>
       <div className="agent-row">
-        <span className={`orb orb-xs ${turn.status === "pending" ? "spinning" : ""}`} />
+        <BrandMark size={28} thinking={turn.status === "pending"} />
         <div className="agent-body">
           <div className="agent-name">
             DataMind <span>{label}</span>
@@ -91,8 +92,54 @@ function Turn({ turn, innerRef, onOpenPage, pack }) {
   );
 }
 
+/** 首屏：问候 + 输入框 + 推荐问题。算盘上拨的是当前数据仓库（或选中表）的真实行数 */
+function Home({ user, info, pack, mode, targetTable, suggestions, loading, onAsk, onOpenData, composer }) {
+  const tables = info?.tables || [];
+  const target = targetTable && tables.find((t) => t.table_name === targetTable);
+  const rows = target ? target.row_count : tables.reduce((sum, t) => sum + (t.row_count || 0), 0);
+  const sub = targetTable && (mode === "assistant" || mode === "agent")
+    ? `已选中 ${targetTable}，会自动识别其中的时间、指标和维度。`
+    : HERO_SUB[mode] || "描述经营问题，自动核算指标、做归因，并生成图表和报告。";
+  const canOpen = user?.role !== "viewer";
+  const reading = (
+    <>
+      <Abacus value={rows} rods={7} label={`数据共 ${rows} 行`} />
+      <span>{target ? "当前数据表" : `${tables.length} 张数据表`}，共 <b>{rows.toLocaleString("zh-CN")}</b> 行</span>
+    </>
+  );
+  return (
+    <section className="home">
+      <div className="home-head">
+        <div>
+          <h1>{greeting()}，今天想算清哪件事？</h1>
+          <p className="home-sub">{sub}</p>
+        </div>
+        {canOpen
+          ? <button type="button" className="home-abacus" onClick={onOpenData} title="查看数据源">{reading}</button>
+          : <div className="home-abacus">{reading}</div>}
+      </div>
+      {composer}
+      {suggestions.length > 0 && (
+        <div className="suggestions">
+          <h2>{pack && !targetTable ? `可以这样问 · ${pack.name}` : "可以这样问"}</h2>
+          <div className="suggestion-list">
+            {suggestions.map((s) => (
+              <button type="button" key={s.title} className="suggestion" onClick={() => onAsk(s.title)} disabled={loading}>
+                <Icon name={s.icon} size={17} />
+                <strong>{s.title}</strong>
+                <Icon name="send" size={14} className="go" />
+                <small>{s.desc}</small>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function ChatView({
-  pack, turns, loading, mode, onModeChange, targetTable, onClearTable, onOpenData, onAsk, onStop, onOpenPage,
+  user, info, pack, turns, loading, mode, onModeChange, targetTable, onClearTable, onOpenData, onImport, onAsk, onStop, onOpenPage,
   models, modelId, onModelChange, skills, skill, onSkillChange,
 }) {
   const lastTurnRef = useRef(null);
@@ -114,7 +161,7 @@ export default function ChatView({
       pack={pack}
       targetTable={targetTable}
       onClearTable={onClearTable}
-      onOpenData={onOpenData}
+      onOpenData={onImport}
       autoFocus
       models={models}
       modelId={modelId}
@@ -126,41 +173,10 @@ export default function ChatView({
   );
 
   if (turns.length === 0) {
+    const suggestions = COMMON_SUGGESTIONS[suggestionKey] || pack?.suggestions?.[suggestionKey] || pack?.suggestions?.assistant || [];
     return (
-      <section className="hero">
-        <div className="hero-glow" aria-hidden="true" />
-        <span className="orb orb-lg" />
-        <h1>
-          {greeting()}，<span className="gradient-text">今天想分析什么？</span>
-        </h1>
-        <p className="hero-sub">
-          {HERO_SUB[mode] && !(mode === "assistant" && targetTable)
-            ? HERO_SUB[mode]
-            : targetTable
-              ? `已选中 ${targetTable}，Agent 会自动识别时间列、指标列和维度列`
-              : "用一句话描述业务问题，Agent 会规划、查询、归因，并生成图表和报告"}
-        </p>
-        <div className="hero-composer">{composer}</div>
-        <div className="suggestions">
-          {(COMMON_SUGGESTIONS[suggestionKey] || pack?.suggestions?.[suggestionKey] || pack?.suggestions?.assistant || []).map((s) => (
-            <button type="button" key={s.title} className="suggestion" onClick={() => onAsk(s.title)} disabled={loading}>
-              <span className="suggestion-icon">
-                <Icon name={s.icon} size={16} />
-              </span>
-              <strong>{s.title}</strong>
-              <small>{s.desc}</small>
-            </button>
-          ))}
-        </div>
-        <div className="capabilities">
-          {pack && <span className="pack-chip">行业包 · {pack.name}</span>}
-          <span>LangGraph 工作流</span>
-          <span>RAG 知识库</span>
-          <span>只读 SQL 网关</span>
-          <span>多维归因</span>
-          <span>CSV 自动识别</span>
-        </div>
-      </section>
+      <Home user={user} info={info} pack={pack} mode={mode} targetTable={targetTable} suggestions={suggestions}
+        loading={loading} onAsk={onAsk} onOpenData={onOpenData} composer={composer} />
     );
   }
 
@@ -173,7 +189,7 @@ export default function ChatView({
       </section>
       <div className="dock">
         {composer}
-        <p className="dock-hint">Enter 发送 · Shift + Enter 换行 · 所有 SQL 均在只读事务中执行</p>
+        <p className="dock-hint">Enter 发送，Shift + Enter 换行。所有 SQL 都在只读事务中执行。</p>
       </div>
     </>
   );

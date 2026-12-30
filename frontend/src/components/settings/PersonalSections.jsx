@@ -1,6 +1,8 @@
 import { useState } from "react";
 import Icon from "../Icon";
 import { changePassword, deleteAllChats, exportMyData } from "../../api";
+import { BrandMark } from "../Abacus";
+import { THEME_OPTIONS, setTheme, useThemePreference } from "../../theme";
 import { MODE_OPTIONS, ROLE_LABEL, SETTINGS_SHORTCUT } from "../../navigation";
 import { extractErrorMessage } from "../../utils/format";
 
@@ -18,6 +20,7 @@ export function SettingsRow({ title, hint, children }) {
 
 export function GeneralSection({ models, modelId, onModelChange, defaultMode, onDefaultModeChange }) {
   const profiles = models.filter((m) => m.id != null);
+  const theme = useThemePreference();
   return (
     <div className="settings-card">
       <SettingsRow title="默认模型" hint="提问时默认使用的大模型；对话时也可以在输入框下方临时切换。可选模型在「发现 → 模型」中管理">
@@ -32,6 +35,11 @@ export function GeneralSection({ models, modelId, onModelChange, defaultMode, on
       <SettingsRow title="默认对话模式" hint={MODE_OPTIONS.find((m) => m.id === defaultMode)?.hint}>
         <select value={defaultMode} onChange={(e) => onDefaultModeChange(e.target.value)}>
           {MODE_OPTIONS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+        </select>
+      </SettingsRow>
+      <SettingsRow title="外观" hint="深色适合夜间和大屏；图表颜色会一起切换">
+        <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+          {THEME_OPTIONS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
         </select>
       </SettingsRow>
       <SettingsRow title="界面语言" hint="目前提供简体中文">
@@ -171,7 +179,7 @@ export function AboutSection({ sourceInfo }) {
     <>
       <div className="settings-card">
         <div className="settings-profile">
-          <span className="orb orb-sm" />
+          <BrandMark size={44} />
           <div>
             <strong>DataMind 数据智能 Agent</strong>
             <small>门店经营分析 · 企业知识库 · 模型与技能市场</small>

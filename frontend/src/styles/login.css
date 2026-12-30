@@ -1,0 +1,114 @@
+/* 登录：左侧松绿台面上的算盘拨着今天的日期，右侧是表单 */
+
+.login-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(400px, 0.9fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.login-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 40px clamp(32px, 5vw, 72px);
+}
+
+.login-stage .brand {
+  padding: 0;
+}
+
+.login-abacus {
+  width: min(460px, 100%);
+}
+
+.login-abacus figcaption {
+  margin-top: 12px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.login-stage h1 {
+  margin: 0 0 32px;
+  font-size: clamp(32px, 3.6vw, 48px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+}
+
+.login-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  width: min(360px, 100% - 48px);
+  margin: 0 auto;
+  padding: 40px 0;
+}
+
+.login-card h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.login-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.login-card input {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 16px;
+}
+
+.login-btn {
+  min-height: 44px;
+  margin-top: 4px;
+  font-size: var(--fs-lg);
+}
+
+@media (max-width: 860px) {
+  .login-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .login-stage {
+    gap: 24px;
+    padding: 24px;
+  }
+
+  .login-stage h1 {
+    margin-bottom: 18px;
+    font-size: 26px;
+  }
+
+  .login-abacus {
+    width: min(300px, 100%);
+  }
+
+  .login-foot {
+    display: none;
+  }
+
+  .login-card {
+    justify-content: flex-start;
+    padding: 32px 0;
+  }
+}

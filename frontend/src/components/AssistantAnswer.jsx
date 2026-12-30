@@ -16,6 +16,11 @@ const TOOL_META = {
   remember: { label: "写入记忆", icon: "bulb" },
   use_skill: { label: "加载技能", icon: "bulb" },
   python_analysis: { label: "Python 分析", icon: "code" },
+  run_python: { label: "运行 Python", icon: "code" },
+  plan_tasks: { label: "规划步骤", icon: "target" },
+  inspect_aibox_infra: { label: "查看 AI 盒子", icon: "database" },
+  benchmark_local_model: { label: "模型测速", icon: "activity" },
+  semantic_similarity: { label: "语义相似度", icon: "link" },
 };
 
 const PART_LABEL = {
@@ -40,6 +45,7 @@ function ContextBar({ ctx }) {
     <div className="ctx-bar">
       <div className="ctx-head">
         <span><Icon name="activity" size={13} /> 上下文 {formatK(ctx.used)} / {formatK(ctx.window)} tokens</span>
+        {ctx.history_turns > 0 && <span className="muted">含前 {ctx.history_turns} 轮对话</span>}
         {ctx.dropped_messages > 0 && <span className="muted">较早的 {ctx.dropped_messages} 条消息未放入（已在摘要中）</span>}
       </div>
       <div className="ctx-track" title={parts.map(([k, v]) => `${PART_LABEL[k] || k}: ${v}`).join("\n")}>
@@ -164,7 +170,8 @@ function ToolStep({ call, result }) {
 
 /** 推理轨迹：思考 → 工具调用 → 观察，按事件顺序展示 */
 export function ReasoningTrace({ events, live, draft }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [manual, setManual] = useState(null); // 用户手动展开 / 收起后以用户的选择为准
+  const collapsed = manual ?? !live; // 默认：推理时展开，完成后收成一行，让答案在最前面
   const items = useMemo(() => {
     const results = new Map(events.filter((e) => e.type === "tool_result").map((e) => [e.id, e]));
     return events
@@ -172,19 +179,20 @@ export function ReasoningTrace({ events, live, draft }) {
       .map((e) => (e.type === "tool_call" ? { ...e, result: results.get(e.id) } : e));
   }, [events]);
   const ctx = events.find((e) => e.type === "context");
-  const steps = items.filter((e) => e.type === "tool_call").length;
+  const calls = items.filter((e) => e.type === "tool_call");
+  const used = [...new Set(calls.map((e) => TOOL_META[e.name]?.label || e.name))].join("、");
   if (!items.length && !ctx && !live) return null;
 
   return (
     <div className={`thinking reasoning ${live ? "is-live" : ""}`}>
-      <button type="button" className="thinking-head" onClick={() => setCollapsed(!collapsed)}>
+      <button type="button" className="thinking-head" onClick={() => setManual(!collapsed)} aria-expanded={!collapsed}>
         {live ? <span className="pulse-dot" /> : <Icon name="check" size={14} strokeWidth={2.4} />}
-        <span>{live ? "正在推理" : `推理完成 · ${steps} 次工具调用`}</span>
+        <span>{live ? "正在推理" : calls.length ? `查了 ${calls.length} 步` : "直接作答"}</span>
+        {!live && used && <span className="thinking-tools">{used}</span>}
         <Icon name="chevron" size={14} className={`thinking-chevron ${collapsed ? "" : "open"}`} />
       </button>
       {!collapsed && (
         <div className="reasoning-body">
-          {ctx && <ContextBar ctx={ctx} />}
           <ol className="trace-list">
             {items.map((item, i) => {
               if (item.type === "thinking") {
@@ -229,6 +237,7 @@ export function ReasoningTrace({ events, live, draft }) {
               </li>
             )}
           </ol>
+          {ctx && <ContextBar ctx={ctx} />}
         </div>
       )}
     </div>

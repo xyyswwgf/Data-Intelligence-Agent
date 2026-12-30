@@ -1,0 +1,859 @@
+/* 设置与管理：个人设置、成员、模型、工具、技能、记忆、计费、评测 */
+
+/* ── 设置 ── */
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-row select {
+  width: 240px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 130px auto;
+  gap: 8px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.params-row {
+  display: grid;
+  grid-template-columns: 1fr 90px 2fr 1.2fr 40px 32px;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.tool-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.memory-edit {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+
+.memory-input {
+  width: 100%;
+  resize: vertical;
+}
+
+.memory-edit input {
+  flex: 1;
+}
+
+.memory-cat,
+.kind-badge {
+  flex-shrink: 0;
+}
+
+.status-card-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-row-text strong,
+.settings-row-text small {
+  display: block;
+}
+
+.settings-row-text small {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.settings-row-control {
+  flex-shrink: 0;
+}
+
+.settings-row select:focus,
+.settings-form input:focus {
+  border-color: var(--primary);
+}
+
+.settings-note {
+  margin: 8px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.settings-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0 8px;
+}
+
+.settings-profile strong,
+.settings-profile small {
+  display: block;
+}
+
+.settings-profile small {
+  color: var(--text-3);
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 380px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-form h4,
+.settings-block h4 {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+
+.settings-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.settings-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 0 4px;
+}
+
+.shortcut-list {
+  margin: 0;
+}
+
+.shortcut-list div {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.shortcut-list dt {
+  color: var(--text-2);
+}
+
+.shortcut-list dd {
+  margin: 0;
+}
+
+.settings-tips {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.memory-view.embedded {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 12px;
+}
+
+.memory-view.embedded .panel-grid {
+  grid-template-columns: 1fr;
+}
+
+/* ── 系统管理 ── */
+
+.admin-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 1200px;
+  padding: 24px 36px 64px;
+}
+
+.admin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-row input:focus,
+.filter-bar input:focus {
+  border-color: var(--primary);
+}
+
+.form-hint {
+  margin: 8px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.row-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.row-actions .text-link + .text-link {
+  margin-left: 10px;
+}
+
+.detail-cell {
+  max-width: 360px;
+  overflow: hidden;
+  color: var(--text-3) !important;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.kv dt {
+  color: var(--text-3);
+}
+
+.kv dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+@media (max-width: 1080px) {
+  .wiki-page-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-toc {
+    display: none;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .wiki-shell {
+    min-height: auto;
+  }
+
+  .wiki-main,
+  .admin-view {
+    padding: 18px 16px 48px;
+  }
+
+  .editor-body.split {
+    grid-template-columns: 1fr;
+  }
+
+  .history-body,
+  .todo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .version-preview {
+    border-left: none;
+    padding: 0;
+  }
+
+  .wiki-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* 我的记忆 */
+
+.admin-head p {
+  margin: 4px 0 0;
+}
+
+.layer-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.layer-list li + li {
+  margin-top: 6px;
+}
+
+.memory-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.memory-item:last-child {
+  border-bottom: none;
+}
+
+.memory-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.memory-body p {
+  margin: 0;
+}
+
+.memory-body small {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.memory-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.memory-actions .icon-btn {
+  width: 30px;
+  height: 30px;
+}
+
+.memory-actions .icon-btn.active {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+/* 管理表单 */
+
+.form-grid label,
+.form-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.form-grid .span-2 {
+  grid-column: span 2;
+}
+
+.form-grid .span-3 {
+  grid-column: 1 / -1;
+}
+
+.form-grid input:focus,
+.form-grid select:focus,
+.form-grid textarea:focus,
+.params-row input:focus {
+  border-color: var(--primary);
+}
+
+.form-grid input:disabled {
+  background: var(--surface-3);
+  color: var(--text-3);
+}
+
+.form-label {
+  margin-top: 4px;
+}
+
+.form-block {
+  margin-top: 10px;
+}
+
+.code-input {
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+}
+
+.input-with-btn {
+  display: flex;
+  gap: 6px;
+}
+
+.input-with-btn input {
+  flex: 1;
+  min-width: 0;
+}
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+}
+
+.model-form .btn-row,
+.tool-form .btn-row,
+.skill-form .btn-row {
+  margin-top: 12px;
+}
+
+.skill-form .editor-body {
+  min-height: 280px;
+  margin-top: 10px;
+}
+
+.skill-form .editor-body textarea {
+  min-height: 280px;
+}
+
+.params-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 400;
+}
+
+.params-head {
+  display: grid;
+  grid-template-columns: 1fr 90px 2fr 1.2fr 40px 32px;
+  gap: 6px;
+  align-items: center;
+}
+
+.params-head {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+/* 模型卡片 */
+
+.model-cards,
+.skill-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 12px;
+}
+
+.model-card,
+.skill-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.model-card.disabled,
+.skill-card.disabled,
+.tool-row.disabled {
+  opacity: 0.6;
+}
+
+.model-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.model-card-head code {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.skill-desc {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+/* 工具列表 */
+
+.tool-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tool-row {
+  display: flex;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.tool-row:last-child {
+  border-bottom: none;
+}
+
+.tool-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.tool-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-title code {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.tool-main p {
+  margin: 4px 0 2px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.tool-tester {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.tool-tester .btn-row {
+  margin-top: 10px;
+}
+
+.tool-tester .callout {
+  margin-top: 10px;
+}
+
+.test-output {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.test-output pre {
+  max-height: 240px;
+  overflow: auto;
+}
+
+@media (max-width: 900px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-grid .span-2 {
+    grid-column: auto;
+  }
+
+  .params-head {
+    display: none;
+  }
+
+  .params-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tool-row {
+    flex-direction: column;
+  }
+
+  .tool-side {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+/* =========================================================================
+   v4：整页设置、使用量与方案、发现（模型 / 技能 / 工具目录）
+   ========================================================================= */
+
+.settings-view,
+.discover-view {
+  max-width: 1080px;
+}
+
+.settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.settings-card:has(> .settings-row) {
+  gap: 0;
+  padding-block: 4px;
+}
+
+.settings-card > :is(button, .spinner, .tag) {
+  align-self: flex-start;
+}
+
+.settings-card:has(> .settings-row) > .settings-note {
+  margin: 12px 0 14px;
+}
+
+.settings-view > .segmented {
+  align-self: flex-start;
+  justify-self: start;
+}
+
+.settings-card h4 {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+
+.settings-card .settings-row:last-of-type {
+  border-bottom: none;
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-card .settings-form,
+.settings-card.settings-form {
+  margin-top: 0;
+  padding-top: 16px;
+  border-top: none;
+}
+
+.settings-card.settings-form {
+  max-width: none;
+}
+
+.settings-card.settings-form label {
+  max-width: 380px;
+}
+
+.settings-sidenav .wiki-search {
+  margin-bottom: -6px;
+}
+
+/* ── 额度 ── */
+
+.quota-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quota-head small {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.quota-head > strong {
+  font-family: var(--font-num);
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quota-head > strong small {
+  display: inline;
+  font-family: var(--font);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.quota-foot {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.user-menu button.user-menu-quota {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  margin-bottom: 4px;
+  padding: 10px;
+  background: var(--surface-2);
+}
+
+/* ── 方案卡片 ── */
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+}
+
+.plan-card.current {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.plan-card.disabled {
+  opacity: 0.6;
+}
+
+.plan-card.add {
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-3);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.plan-card.add:hover {
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+
+.plan-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plan-card-head strong {
+  font-size: 16px;
+}
+
+.plan-price {
+  font-family: var(--font-num);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.plan-price small {
+  font-family: var(--font);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.plan-card p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.plan-card ul {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.plan-card li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.plan-card li .icon {
+  color: var(--success);
+}
+
+.account-action {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+/* ── 准确率评测 ── */
+
+.eval-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 180px;
+}
+
+.eval-score .quota-bar {
+  flex: 1;
+  height: 6px;
+}
+
+.eval-score small {
+  color: var(--text-3);
+}
+
+.eval-table td {
+  vertical-align: top;
+}
+
+.eval-answer {
+  max-width: 360px;
+  color: var(--text-3) !important;
+  font-size: var(--fs-xs);
+  white-space: pre-wrap;
+  word-break: break-all;
+}

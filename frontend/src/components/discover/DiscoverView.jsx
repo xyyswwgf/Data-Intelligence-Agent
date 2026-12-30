@@ -30,10 +30,14 @@ function ItemCard({ item, onToggle, busy }) {
           <strong>{item.name}</strong>
           <small>{KIND_LABEL[item.kind]}{item.kind === "model" && meta.model ? ` · ${meta.model}` : ""}</small>
         </div>
-        <label className={`switch small ${item.locked ? "locked" : ""}`} title={switchTitle}>
-          <input type="checkbox" checked={item.enabled} disabled={item.locked || busy} onChange={(e) => onToggle(item, e.target.checked)} />
-          <span className="switch-track" />
-        </label>
+        {/* 内置能力始终可用，不显示一个拨不动的开关 */}
+        {(!item.locked || isAibox) && (
+          <label className={`switch small ${item.locked ? "locked" : ""}`} title={switchTitle}>
+            <input type="checkbox" checked={item.enabled} disabled={item.locked || busy} aria-label={`${switchTitle} ${item.name}`}
+              onChange={(e) => onToggle(item, e.target.checked)} />
+            <span className="switch-track" />
+          </label>
+        )}
       </header>
       <p>{item.description || "暂无介绍"}</p>
       <footer>
@@ -46,7 +50,7 @@ function ItemCard({ item, onToggle, busy }) {
         )}
         {isSpecialized && <span className="market-price">盒子本地专用引擎 · 供知识库 / 工具调用</span>}
         {item.kind === "skill" && meta.tools?.length > 0 && <span className="market-price">会用到 {meta.tools.length} 个工具</span>}
-        {item.locked && !isAibox && <span className="market-price"><Icon name="lock" size={12} /> {item.kind === "model" ? "系统默认模型" : "内置能力"}</span>}
+        {item.locked && !isAibox && <span className="market-price">{item.kind === "model" ? "系统默认模型" : "始终可用"}</span>}
       </footer>
     </article>
   );
@@ -159,7 +163,7 @@ export default function DiscoverView({ section, navSlot, onNavigate, user, onCha
       {navSlot && createPortal(nav, navSlot)}
       <header className="admin-head">
         <div>
-          <h1><Icon name="compass" size={22} /> {current.id === "all" ? "发现" : current.label}</h1>
+          <h1>{current.id === "all" ? "发现" : current.label}</h1>
           <p className="muted">
             {sourceFilter === "aibox"
               ? `当前仅显示「${data?.external?.name || "AI 盒子"}」同步的 ${extItems.length} 个本地模型（管理员可直接开关上架对话模型）。`
@@ -176,7 +180,7 @@ export default function DiscoverView({ section, navSlot, onNavigate, user, onCha
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`搜索${current.id === "all" ? "模型、技能、工具" : current.label}…`} />
         </div>
         {sourceFilter !== "all" && (
-          <button type="button" className="btn ghost small" onClick={() => setSourceFilter("all")}>显示全部来源</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => setSourceFilter("all")}>显示全部来源</button>
         )}
         <label className="check-inline">
           <input type="checkbox" checked={onlyEnabled} onChange={(e) => setOnlyEnabled(e.target.checked)} /> 只看已启用
