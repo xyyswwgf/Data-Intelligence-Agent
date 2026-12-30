@@ -192,6 +192,8 @@ backend/
   migrations.py         启动时自动执行的数据库迁移
   tests/                pytest 测试
 frontend/src/
+  styles/               设计变量（tokens，含深色模式）与按模块拆分的样式
+  theme.js              外观切换（跟随系统 / 浅色 / 深色）
   components/           对话、推理轨迹、知识库 Wiki、发现、整页设置（个人 / 用量账单 / 管理）
 deploy/                 后端 / 前端 Dockerfile、Nginx 配置
 ```

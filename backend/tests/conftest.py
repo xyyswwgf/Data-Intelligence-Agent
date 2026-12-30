@@ -91,3 +91,25 @@ def make_user(client, admin_headers):
         return _login(client, username, password)
 
     return factory
+
+
+@pytest.fixture
+def retail_pack(client):
+    """依赖门店行业包的用例显式启用它（全新部署默认是通用智能体包），结束后恢复原设置。"""
+    from backend.packs import active_pack, set_active_pack
+
+    before = active_pack().code
+    set_active_pack("retail_store")
+    yield
+    set_active_pack(before)
+
+
+@pytest.fixture(scope="session")
+def kb_seed(client, admin_headers):
+    """写入一篇已索引的企业知识页：知识问答只有检索到资料才会调用大模型。"""
+    resp = client.post("/api/wiki/pages", headers=admin_headers, json={
+        "title": "店长店提口径（测试）", "content_md": "# 店长店提口径\n\n店长店提按门店当月毛利达成率分档计算。"})
+    assert resp.status_code == 201, resp.text
+    from backend.kb.indexer import index_page
+
+    index_page(resp.json()["id"])

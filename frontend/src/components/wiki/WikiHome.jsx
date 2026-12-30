@@ -68,7 +68,7 @@ export default function WikiHome({ onOpen, refreshKey, spaceId, spaceName }) {
           <Icon name="refresh" size={16} />
           <span>
             {stats.indexing > 0 && `${stats.indexing} 个页面正在索引。`}
-            {stats.index_issues > 0 && `${stats.index_issues} 个页面向量化未完成（已降级为关键词检索），管理员可在「系统管理」中重建索引。`}
+            {stats.index_issues > 0 && `${stats.index_issues} 个页面向量化未完成（已降级为关键词检索），管理员可在「设置 → 系统状态」中重建索引。`}
           </span>
         </div>
       )}

@@ -1,0 +1,173 @@
+/* =========================================================================
+   DataMind 设计变量
+   气质：账房。松绿的台面、黄铜的算珠、白纸黑字的账页。
+   - 松绿 primary 只用于可操作的东西；黄铜 brass 只用于算盘和「当前位置」
+   - 数字用系统自带的 DIN 字形（macOS: DIN Alternate，Windows: Bahnschrift），不需要联网下载字体
+   ========================================================================= */
+
+:root {
+  color-scheme: light;
+
+  --bg: #f4f6f5;
+  --surface: #ffffff;
+  --surface-2: #f8faf9;
+  --surface-3: #ebefed;
+  --border: #dfe6e2;
+  --border-strong: #c5d0ca;
+
+  --text: #14211c;
+  --text-2: #47574f;
+  --text-3: #63726a;
+
+  --primary: #17614f;
+  --primary-hover: #0f4c3d;
+  --primary-soft: #e2efea;
+  --primary-ink: #0f4a3c;
+  --primary-line: #a9cbbf;
+  --on-primary: #ffffff;
+  --ring: rgba(23, 97, 79, 0.2);
+
+  --brass: #c98f2b;
+  --brass-soft: #f8eed9;
+
+  --success: #1b7a34;
+  --success-soft: #e3f4e6;
+  --danger: #b93227;
+  --danger-soft: #fcebe9;
+  --danger-line: #f0c4bf;
+  --warning: #93460a;
+  --warning-soft: #fcefdd;
+  --info: #1d64a3;
+  --info-soft: #e5f0fa;
+
+  --code-bg: #10201b;
+  --code-text: #cfe3da;
+  --scrim: rgba(12, 26, 21, 0.42);
+
+  --radius-lg: 14px;
+  --radius: 10px;
+  --radius-sm: 8px;
+  --radius-xs: 5px;
+
+  --shadow-pop: 0 12px 32px rgba(12, 32, 25, 0.14), 0 2px 6px rgba(12, 32, 25, 0.06);
+
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 15px;
+
+  --sidebar-w: 256px;
+  --content-w: 860px;
+
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei",
+    "Noto Sans CJK SC", "Segoe UI", sans-serif;
+  --font-num: "DIN Alternate", "Bahnschrift", "Roboto Condensed", var(--font);
+  --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* 算盘 */
+  --abacus-frame: #17614f;
+  --abacus-rod: #b9cbc3;
+  --abacus-bead: #d3dfd9;
+  --abacus-bead-line: #b4c6bd;
+  --abacus-bead-on: #c98f2b;
+  --abacus-bead-on-line: #9a6a18;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0e1513;
+  --surface: #151e1b;
+  --surface-2: #1a2521;
+  --surface-3: #23302b;
+  --border: #26332e;
+  --border-strong: #3a4d46;
+
+  --text: #e7efeb;
+  --text-2: #afc0b8;
+  --text-3: #85988f;
+
+  --primary: #4fbb9b;
+  --primary-hover: #6bccaf;
+  --primary-soft: #16352c;
+  --primary-ink: #8adbc2;
+  --primary-line: #2d6353;
+  --on-primary: #06231b;
+  --ring: rgba(79, 187, 155, 0.28);
+
+  --brass: #e3ae4b;
+  --brass-soft: #362a12;
+
+  --success: #5cc776;
+  --success-soft: #14321c;
+  --danger: #f0857b;
+  --danger-soft: #3a1b18;
+  --danger-line: #6b2f29;
+  --warning: #e9ac5a;
+  --warning-soft: #38260f;
+  --info: #7fb6ea;
+  --info-soft: #152b40;
+
+  --code-bg: #0a110f;
+  --code-text: #c3d8ce;
+  --scrim: rgba(0, 0, 0, 0.6);
+
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
+
+  --abacus-frame: #3a6a5b;
+  --abacus-rod: #33463f;
+  --abacus-bead: #263631;
+  --abacus-bead-line: #3a4d46;
+  --abacus-bead-on: #e3ae4b;
+  --abacus-bead-on-line: #a5771f;
+}
+
+/* 松绿台面：侧边栏和登录页左侧共用。在这里重新定义变量，里面的组件不用写第二套样式 */
+.on-pine {
+  color-scheme: dark;
+
+  --bg: #12342b;
+  --surface: #1b4438;
+  --surface-2: #1b4438;
+  --surface-3: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --text: #eef5f1;
+  --text-2: #c4d8cf;
+  --text-3: #9cb8ad;
+  --primary: #a5e0cd;
+  --primary-hover: #c2eddf;
+  --primary-soft: rgba(255, 255, 255, 0.12);
+  --primary-ink: #ffffff;
+  --primary-line: rgba(255, 255, 255, 0.3);
+  --on-primary: #12342b;
+  --ring: rgba(255, 255, 255, 0.18);
+  --brass: #e3ae4b;
+  --success: #7bd592;
+  --success-soft: rgba(123, 213, 146, 0.16);
+  --warning: #f0c176;
+  --warning-soft: rgba(240, 193, 118, 0.16);
+  --danger: #ffa79d;
+  --danger-soft: rgba(255, 140, 128, 0.18);
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.35);
+
+  --abacus-frame: #4a7a6b;
+  --abacus-rod: #356355;
+  --abacus-bead: #245245;
+  --abacus-bead-line: #3a6a5b;
+  --abacus-bead-on: #e3ae4b;
+  --abacus-bead-on-line: #a5771f;
+
+  background: var(--bg);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .on-pine {
+  --bg: #0a120f;
+  --surface: #16211d;
+  --surface-2: #16211d;
+  --abacus-frame: #35574c;
+  --abacus-rod: #263a33;
+  --abacus-bead: #1b2924;
+  --abacus-bead-line: #30453d;
+}

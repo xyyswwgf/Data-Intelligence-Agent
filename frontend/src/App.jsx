@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import Sidebar from "./components/Sidebar";
-import DataDrawer from "./components/DataDrawer";
 import Icon from "./components/Icon";
+import { BrandMark } from "./components/Abacus";
+import ErrorBoundary from "./components/ErrorBoundary";
 import ChatView from "./components/ChatView";
 import LoginPage from "./components/LoginPage";
-import SettingsView from "./components/settings/SettingsView";
-import DiscoverView from "./components/discover/DiscoverView";
 import { DISCOVER_SECTIONS, LEGACY_ADMIN_SECTIONS, MODE_OPTIONS, SETTINGS_SECTIONS } from "./navigation";
-import WikiView from "./components/wiki/WikiView";
 import { detectChartConfig } from "./utils/chartDetector";
 import { extractErrorMessage } from "./utils/format";
 import {
@@ -25,7 +23,12 @@ import {
   streamChatMessage,
   apiClient,
 } from "./api";
-import "./App.css";
+
+// 对话是首屏，其他模块在第一次打开时才加载
+const WikiView = lazy(() => import("./components/wiki/WikiView"));
+const DiscoverView = lazy(() => import("./components/discover/DiscoverView"));
+const SettingsView = lazy(() => import("./components/settings/SettingsView"));
+const DataDrawer = lazy(() => import("./components/DataDrawer"));
 
 let turnSeq = 0;
 const nextTurnId = () => `turn-${Date.now()}-${turnSeq++}`;
@@ -123,6 +126,8 @@ function App() {
   const [targetTable, setTargetTable] = useState(null);
   const [sourceInfo, setSourceInfo] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState("source"); // source | import
+  const openDrawer = (tab) => { setDrawerTab(tab); setDrawerOpen(true); };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [models, setModels] = useState([]);
   const [skills, setSkills] = useState([]);
@@ -389,7 +394,7 @@ function App() {
   };
 
   if (!authChecked) {
-    return <div className="login-shell"><span className="orb orb-lg spinning" /></div>;
+    return <div className="boot"><BrandMark size={48} thinking /></div>;
   }
   if (!user) {
     return <LoginPage onLogin={handleLogin} notice={loginNotice} />;
@@ -403,15 +408,13 @@ function App() {
 
   const title =
     view === "wiki" ? (
-      <><Icon name="book" size={15} /> 知识库</>
+      "知识库"
     ) : view === "discover" ? (
-      <><Icon name="compass" size={15} /> 发现 {discoverSection.id !== "all" && <><span className="crumb-sep">/</span> {discoverSection.label}</>}</>
+      <>发现 {discoverSection.id !== "all" && <><span className="crumb-sep">/</span> {discoverSection.label}</>}</>
     ) : view === "settings" ? (
-      <><Icon name="settings" size={15} /> 设置 <span className="crumb-sep">/</span> {settingsSection.label}</>
-    ) : currentTitle ? (
-      <><Icon name="history" size={15} /> {currentTitle}</>
+      <>设置 <span className="crumb-sep">/</span> {settingsSection.label}</>
     ) : (
-      <><Icon name="sparkles" size={15} /> 新对话</>
+      currentTitle || ""
     );
 
   const go = (path) => {
@@ -429,7 +432,7 @@ function App() {
         onSlot={setSlot}
         chat={{
           onNewChat: handleNewChat,
-          onOpenData: () => { setSidebarOpen(false); setDrawerOpen(true); },
+          onOpenData: () => { setSidebarOpen(false); openDrawer("import"); },
           tables: sourceInfo?.tables,
           targetTable,
           onSelectTable: handleSelectTable,
@@ -446,14 +449,14 @@ function App() {
         onLogout={handleLogout}
       />
 
-      <main className={`main ${view !== "chat" ? "main-wide" : ""}`}>
+      <main className={`main ${view !== "chat" ? "main-wide" : turns.length ? "has-turns" : ""}`}>
         <header className="topbar">
           <button type="button" className="icon-btn menu-btn" onClick={() => setSidebarOpen(true)} aria-label="打开导航">
             <Icon name="menu" size={20} />
           </button>
           <div className="topbar-title">{title}</div>
           {view === "chat" && user.role !== "viewer" && (
-            <button type="button" className="ghost-btn" onClick={() => setDrawerOpen(true)}>
+            <button type="button" className="ghost-btn" onClick={() => openDrawer("source")}>
               <Icon name="database" size={15} /> 数据源
             </button>
           )}
@@ -461,6 +464,8 @@ function App() {
 
         {view === "chat" && (
           <ChatView
+            user={user}
+            info={sourceInfo}
             pack={sourceInfo?.pack}
             turns={turns}
             loading={loading}
@@ -468,7 +473,8 @@ function App() {
             onModeChange={setMode}
             targetTable={targetTable}
             onClearTable={() => setTargetTable(null)}
-            onOpenData={() => setDrawerOpen(true)}
+            onOpenData={() => openDrawer("source")}
+            onImport={() => openDrawer("import")}
             onAsk={ask}
             onStop={stopAnswer}
             onOpenPage={(slug) => navigate(`/wiki/${encodeURIComponent(slug)}`)}
@@ -480,6 +486,8 @@ function App() {
             onSkillChange={setSkill}
           />
         )}
+        <ErrorBoundary resetKey={view}>
+        <Suspense fallback={<div className="view-loading"><span className="spinner" /></div>}>
         {view === "wiki" && (
           <WikiView
             slug={route.slug}
@@ -512,19 +520,26 @@ function App() {
             onPackChanged={() => { fetchInfo(); setMode(defaultMode); }}
           />
         )}
+        </Suspense>
+        </ErrorBoundary>
       </main>
 
       {user.role !== "viewer" && (
-        <DataDrawer
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          info={sourceInfo}
-          onImportComplete={fetchInfo}
-          onQueryTable={handleQueryTable}
-          onAnalyzeTable={handleAnalyzeTable}
-        />
+        <ErrorBoundary resetKey={drawerOpen}>
+        <Suspense fallback={null}>
+          <DataDrawer
+            open={drawerOpen}
+            tab={drawerTab}
+            onTabChange={setDrawerTab}
+            onClose={() => setDrawerOpen(false)}
+            info={sourceInfo}
+            onImportComplete={fetchInfo}
+            onQueryTable={handleQueryTable}
+            onAnalyzeTable={handleAnalyzeTable}
+          />
+        </Suspense>
+        </ErrorBoundary>
       )}
-
     </div>
   );
 }

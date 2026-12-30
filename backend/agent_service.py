@@ -562,9 +562,13 @@ def report_node(state: AgentState) -> AgentState:
             if s["达成率"] is not None:
                 line += f"，毛利目标 {_wan(s['毛利目标'])}，达成 {s['达成率']:.1%}"
             findings.append(line + "。")
-        top_types = sorted((t for t in attr["types"] if t["产品线"] != "未分类"), key=lambda t: -t["毛利"])[:3]
+        named_types = sorted((t for t in attr["types"] if t["产品线"] != "未分类"), key=lambda t: -t["毛利"])
+        top_types = named_types[:3]
         if top_types:
-            focused["product"] = "毛利贡献最大的产品线：" + "、".join(
+            # 说明总条数：只写前三会让读者（和读这份结论的大模型）以为一共就这几条
+            lead = (f"共 {len(named_types)} 条产品线，毛利贡献最大的 {len(top_types)} 条是"
+                    if len(named_types) > len(top_types) else "各产品线毛利：")
+            focused["product"] = lead + "、".join(
                 f"{t['产品线']} {_wan(t['毛利'])}（{t['毛利占比']:.0%}）" for t in top_types) + "。"
             findings.append(focused["product"])
         losers = [t for t in attr["types"] if t["毛利"] < 0]

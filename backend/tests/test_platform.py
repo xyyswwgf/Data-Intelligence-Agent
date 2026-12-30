@@ -44,7 +44,7 @@ def _me(client, headers):
 
 
 @requires_db
-def test_industry_pack_switch(client, admin_headers, make_user):
+def test_industry_pack_switch(client, admin_headers, make_user, retail_pack):
     from backend.assistant.tools import load_registry
 
     info = client.get("/api/info", headers=admin_headers).json()

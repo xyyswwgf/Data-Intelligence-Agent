@@ -1,7 +1,12 @@
 import { useState } from "react";
+import Abacus, { BrandMark } from "./Abacus";
 import Icon from "./Icon";
 import { login } from "../api";
 import { extractErrorMessage } from "../utils/format";
+
+const now = new Date();
+const DATE_DIGITS = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+const DATE_TEXT = now.toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "long" });
 
 export default function LoginPage({ onLogin, notice }) {
   const [username, setUsername] = useState("");
@@ -26,13 +31,26 @@ export default function LoginPage({ onLogin, notice }) {
 
   return (
     <div className="login-shell">
-      <div className="login-glow" aria-hidden="true" />
+      <section className="login-stage on-pine">
+        <div className="brand">
+          <BrandMark size={36} />
+          <div>
+            <strong>DataMind</strong>
+            <small>数据智能 Agent</small>
+          </div>
+        </div>
+        <div>
+          <h1>问一句，算清楚。</h1>
+          <figure className="login-abacus" style={{ margin: 0 }}>
+            <Abacus value={DATE_DIGITS} rods={8} label={`算盘上拨着今天的日期：${DATE_TEXT}`} />
+            <figcaption>{DATE_TEXT}</figcaption>
+          </figure>
+        </div>
+        <p className="login-foot"><Icon name="shield" size={15} /> 部署在你自己的服务器上，对业务数据只读查询</p>
+      </section>
+
       <form className="login-card" onSubmit={submit}>
-        <span className="orb orb-lg" />
-        <h1>
-          欢迎使用 <span className="gradient-text">DataMind</span>
-        </h1>
-        <p className="login-sub">数据智能 Agent · 企业知识库</p>
+        <h2>登录</h2>
         <label>
           <span>用户名</span>
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus />
@@ -48,7 +66,7 @@ export default function LoginPage({ onLogin, notice }) {
           </div>
         )}
         {error && (
-          <div className="callout danger">
+          <div className="callout danger" role="alert">
             <Icon name="alert" size={16} />
             <span>{error}</span>
           </div>
@@ -56,9 +74,6 @@ export default function LoginPage({ onLogin, notice }) {
         <button type="submit" className="btn-primary login-btn" disabled={loading || !username.trim() || !password}>
           {loading ? "登录中…" : "登录"}
         </button>
-        <p className="login-foot">
-          <Icon name="shield" size={13} /> 私有化部署 · 数据不出企业内网
-        </p>
       </form>
     </div>
   );

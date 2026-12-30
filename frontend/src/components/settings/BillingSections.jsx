@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import ReactECharts from "echarts-for-react";
+import Chart from "../Chart";
 import Icon from "../Icon";
 import { getMyTransactions, getMyUsage, getPublicPlans } from "../../api";
 import { formatCredits, formatYuan } from "../../navigation";
-import { CHART_THEME } from "../../utils/echartsTheme";
 import { extractErrorMessage } from "../../utils/format";
 
 const MODE_LABEL = { assistant: "智能助手", agent: "经营分析", kb: "知识问答", query: "SQL 查询", other: "其他" };
@@ -44,7 +43,7 @@ export function UsageChart({ daily }) {
     yAxis: { type: "value", name: "点数" },
     series: [{ type: "bar", name: "点数", data: daily.map((d) => Number(d.credits.toFixed(2))) }],
   };
-  return <ReactECharts option={option} theme={CHART_THEME} style={{ height: 220 }} notMerge />;
+  return <Chart option={option} height={220} />;
 }
 
 export function UsageTables({ report }) {

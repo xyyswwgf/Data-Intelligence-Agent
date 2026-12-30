@@ -114,7 +114,9 @@ def run_turn(
     started = time.perf_counter()
     try:
         if provider.configured():
-            gen = _react(provider, user, session, question, target_table, use_memory, trace, skill, cancel)
+            # current_seq：本轮提问已经落库，组装历史时要排除它（否则问题会在上下文里出现两次）
+            gen = _react(provider, user, {**session, "current_seq": user_msg["seq"]}, question, target_table,
+                         use_memory, trace, skill, cancel)
             answer, citations, payload, usage = yield from gen
         elif explicit:
             answer, citations, payload, usage = f"好的，已经记住：{explicit}", [], None, {"steps": 0, "mode": "rule"}

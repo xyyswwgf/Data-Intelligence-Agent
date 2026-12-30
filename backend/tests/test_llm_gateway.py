@@ -70,3 +70,14 @@ def test_profile_cache_keeps_other_profiles(monkeypatch):
     a2 = llm_gateway._from_profile({**row, "id": 1, "updated_at": "t2"})
     assert a2 is not a and llm_gateway._from_profile({**row, "id": 2, "updated_at": "t1"}) is b
     llm_gateway._cache.clear()
+
+
+def test_env_model_label_follows_address():
+    """环境变量里配置的本机 / 内网模型标注为本地，公网 API 标注为云端"""
+    from backend.llm_gateway import _is_local_url
+
+    for url in ("http://127.0.0.1:11434/v1", "http://localhost:8000", "http://192.168.1.20:11434/v1",
+                "http://ollama:11434/v1", "http://host.docker.internal:11434"):
+        assert _is_local_url(url), url
+    for url in ("https://api.deepseek.com/v1", "https://api.anthropic.com", "https://8.8.8.8/v1", ""):
+        assert not _is_local_url(url), url

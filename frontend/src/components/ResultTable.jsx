@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import Icon from "./Icon";
+import { numericColumns } from "../utils/format";
 
 /**
  * 表格展示组件
@@ -90,6 +91,7 @@ export default function ResultTable({ columns, data, sql, truncated }) {
   if (!columns || columns.length === 0) {
     return <EmptyState />;
   }
+  const isNum = numericColumns(columns, data);
 
   return (
     <div className="panel result-section">
@@ -113,7 +115,7 @@ export default function ResultTable({ columns, data, sql, truncated }) {
             <tr>
               <th className="col-index">#</th>
               {columns.map((col, i) => (
-                <th key={i}>{col}</th>
+                <th key={i} className={isNum[i] ? "is-num" : undefined}>{col}</th>
               ))}
             </tr>
           </thead>
@@ -122,7 +124,7 @@ export default function ResultTable({ columns, data, sql, truncated }) {
               <tr key={rowIdx}>
                 <td className="col-index">{rowIdx + 1}</td>
                 {row.map((cell, cellIdx) => (
-                  <td key={cellIdx}>{formatCellValue(cell)}</td>
+                  <td key={cellIdx} className={isNum[cellIdx] ? "is-num" : undefined}>{formatCellValue(cell)}</td>
                 ))}
               </tr>
             ))}

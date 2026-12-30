@@ -1,0 +1,332 @@
+/* 回答：结论、指标、图表、归因、证据 */
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 结论直接写在页面上，不套卡片：它是正文，下面的图表和表格才是附件 */
+.summary p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+.summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.summary-meta .tag {
+  background: none;
+  padding: 0;
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.summary-meta .tag + .tag::before {
+  content: "·";
+  margin-right: 4px;
+}
+
+.summary-meta .tag.warn {
+  color: var(--warning);
+}
+
+.export-links {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.export-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 2px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
+.export-links button:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+/* 指标：一整条账目，用竖线分栏，而不是一堆小卡片 */
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--border);
+}
+
+.metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 14px 16px 12px;
+  background: var(--surface);
+}
+
+.metric-name {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.metric-card strong {
+  font-family: var(--font-num);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.metric-card strong small {
+  margin-left: 3px;
+  color: var(--text-2);
+  font-family: var(--font);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.delta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.delta small {
+  color: var(--text-3);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.delta.up {
+  color: var(--success);
+}
+
+.delta.down {
+  color: var(--danger);
+}
+
+.metric-note {
+  margin: -8px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+/* 图表 */
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.chart-grid.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.chart-panel.wide {
+  grid-column: 1 / -1;
+}
+
+.num.up {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.num.down {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.panel.accent {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+}
+
+.insight-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-2);
+}
+
+.panel.accent .insight-list {
+  color: var(--text);
+}
+
+.insight-list li + li {
+  margin-top: 8px;
+}
+
+.insight-list li::marker {
+  color: var(--text-3);
+}
+
+.insight-list.numbered li::marker {
+  color: var(--primary);
+  font-family: var(--font-num);
+  font-weight: 700;
+}
+
+/* 证据（知识 / SQL） */
+.evidence {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.evidence-item {
+  border-bottom: 1px solid var(--border);
+}
+
+.evidence-item > summary,
+.code-details > summary,
+.sql-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.evidence-item > summary:hover,
+.code-details > summary:hover,
+.sql-details > summary:hover {
+  color: var(--primary);
+}
+
+.evidence-item > summary::-webkit-details-marker,
+.sql-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.evidence-item > p {
+  margin: 0;
+  padding: 0 0 10px 22px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.evidence-item code {
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-3);
+}
+
+.sql-trace {
+  padding: 0 0 14px 22px;
+}
+
+.sql-trace-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.sql-trace-head span {
+  color: var(--text-3);
+}
+
+.sql-code,
+.stdout-block {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  color: var(--code-text);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.stdout-block {
+  max-height: 260px;
+  overflow: auto;
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.code-details pre {
+  margin-top: 8px;
+}
+
+/* 流式输出的光标是一颗铜算珠 */
+.summary.is-streaming .markdown-body > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: var(--brass);
+  vertical-align: 2px;
+  animation: caret-blink 1s steps(2, start) infinite;
+}
+
+@keyframes caret-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.sheet-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 10px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+.sheet-picker select {
+  padding: 1px 6px;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  font-size: var(--fs-xs);
+}
+
+@media (max-width: 900px) {
+  .chart-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric-card strong {
+    font-size: 21px;
+  }
+}

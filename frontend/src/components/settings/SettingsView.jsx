@@ -54,7 +54,7 @@ export default function SettingsView({ section, navSlot, onNavigate, user, accou
       {navSlot && createPortal(nav, navSlot)}
       <header className="admin-head">
         <div>
-          <h1><Icon name={current.icon} size={22} /> {current.label}</h1>
+          <h1>{current.label}</h1>
           <p className="muted">{current.hint}</p>
         </div>
       </header>

@@ -25,6 +25,7 @@ const ACTION_LABEL = {
   wiki_restore: "恢复版本",
   document_upload: "上传文档",
   document_upload_failed: "上传失败",
+  chat_message: "提问",
   kb_ask: "知识问答",
   kb_reindex: "重建索引",
   csv_import: "导入 CSV",
